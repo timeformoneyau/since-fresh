@@ -17,6 +17,7 @@ import { pruneSnoozes } from '../domain/snooze/rules';
 import { loadNotices } from '../domain/notice/store';
 import { withNotice } from '../domain/notice/rules';
 import { loadReminderTime } from './reminderTimeStore';
+import { loadMonthAhead } from './monthAheadStore';
 import { readPermission, type PermissionState } from './permission';
 import { REMINDER_CATEGORIES } from './actions';
 
@@ -46,6 +47,7 @@ export async function rescheduleAllNotifications(items: SinceItem[]): Promise<vo
     snoozes,
     time: await loadReminderTime(),
     me: state.userId,
+    monthAhead: await loadMonthAhead(),
   });
 }
 

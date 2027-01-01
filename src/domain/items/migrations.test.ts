@@ -12,6 +12,7 @@ import { parseSnoozes, serializeSnoozes, makeSnooze } from '../snooze/rules.ts';
 import { parseReminderTime, serializeReminderTime } from '../../notifications/reminderTime.ts';
 import { parseListView, serializeListView } from '../listView/rules.ts';
 import { readPrefs } from '../../notifications/permission.ts';
+import { parseMonthAhead } from '../../notifications/monthAhead.ts';
 import { parseNotices } from '../notice/rules.ts';
 import { planNotifications } from '../../notifications/plan.ts';
 
@@ -569,5 +570,11 @@ describe('home setup', () => {
 describe('first reminder (notice), kept beside the list on this phone', () => {
   test('nothing saved yet (every phone before this build) is no choices, so reminders are as before', () => {
     assert.deepEqual(parseNotices(null), {});
+  });
+});
+
+describe('month ahead, kept beside the list on this phone', () => {
+  test('nothing saved yet (every phone before this build) is off, so no new notification appears', () => {
+    assert.equal(parseMonthAhead(null), false);
   });
 });

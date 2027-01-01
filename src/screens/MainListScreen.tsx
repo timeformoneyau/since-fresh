@@ -335,16 +335,30 @@ export default function MainListScreen() {
             lookedAfter={lookedAfterName(row.item, household)}
           />
         )}
-        ListFooterComponent={items.length < SETUP_OFFER_BELOW ? (
-          <TouchableOpacity
-            style={styles.setupLink}
-            testID="main-setup-button"
-            onPress={() => navigation.navigate('HomeSetup')}
-            accessibilityRole="button"
-          >
-            <Text style={styles.setupText}>Add common jobs from a list</Text>
-          </TouchableOpacity>
-        ) : null}
+        ListFooterComponent={
+          <>
+            {items.some((i) => i.status.nextDueDate !== null) && (
+              <TouchableOpacity
+                style={styles.setupLink}
+                testID="main-month-button"
+                onPress={() => navigation.navigate('MonthAhead')}
+                accessibilityRole="button"
+              >
+                <Text style={styles.setupText}>See the month ahead</Text>
+              </TouchableOpacity>
+            )}
+            {items.length < SETUP_OFFER_BELOW && (
+              <TouchableOpacity
+                style={styles.setupLink}
+                testID="main-setup-button"
+                onPress={() => navigation.navigate('HomeSetup')}
+                accessibilityRole="button"
+              >
+                <Text style={styles.setupText}>Add common jobs from a list</Text>
+              </TouchableOpacity>
+            )}
+          </>
+        }
         contentContainerStyle={[styles.list, { paddingBottom: 32 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       />

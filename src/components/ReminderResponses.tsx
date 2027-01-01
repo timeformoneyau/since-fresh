@@ -4,6 +4,7 @@ import type { NavigationContainerRefWithCurrent } from '@react-navigation/native
 import type { RootStackParamList } from '../types';
 import { markDoneFromReminder, undoMarkDone } from '../domain/items/service';
 import { ACTION_DONE, ACTION_NOT_YET, readTarget } from '../notifications/actions';
+import { OPEN_MONTH } from '../notifications/monthAhead';
 import { useToast } from './Toast';
 
 /**
@@ -29,7 +30,10 @@ export default function ReminderResponses({
       // Android leaves the reminder showing after a button is tapped
       await Notifications.dismissNotificationAsync(identifier).catch(() => {});
       const target = readTarget(content.data);
-      if (!target) return;
+      if (!target) {
+        if (content.data?.opens === OPEN_MONTH && navigation.isReady()) navigation.navigate('MonthAhead');
+        return;
+      }
       const { itemId, dueOn } = target;
 
       if (response.actionIdentifier === ACTION_NOT_YET) {

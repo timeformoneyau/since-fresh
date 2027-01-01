@@ -41,6 +41,7 @@
  *   since_{itemId}_overdue_7
  *   since_{itemId}_snooze_end
  *   since_grouped_{YYYY-MM-DD}
+ *   since_month_{YYYY-MM-DD}
  */
 
 import { differenceInCalendarDays, addDays, format, startOfDay } from 'date-fns';
@@ -49,6 +50,7 @@ import { parseDate } from '../utils/dateUtils.ts';
 import { nextDueOf, comingUpDays } from '../domain/items/due.ts';
 import { activeSnoozeUntil, type Snoozes } from '../domain/snooze/rules.ts';
 import { lookedAfterBy } from '../domain/household/rules.ts';
+import { OPEN_MONTH, dueInMonth, monthBody, upcomingFirsts } from './monthAhead.ts';
 import { CATEGORY_COMING_UP, CATEGORY_DUE, type ReminderTarget } from './actions.ts';
 
 // ─── Configuration ────────────────────────────────────────────────────────────
@@ -83,6 +85,7 @@ export const DEFAULT_REMINDER_TIME: ReminderTime = { hour: 9, minute: 0 };
 export const PRIORITY = {
   GROUPED_OVERDUE: 0, // Multiple things need attention — highest signal
   OVERDUE_7:       1, // One item has been overdue a week, or its snooze ended
+  MONTH_AHEAD:   1.5, // The monthly summary, if turned on: it names what's due that day too
   DUE_TODAY:       2, // Something is due right now
   COMING_UP:       3, // Advance notice — lowest priority
 } as const;
@@ -97,6 +100,8 @@ export interface PlannedNotification {
   /** Which buttons it shows, and the item they act on (actions.ts). Grouped notices have neither. */
   category?: string;
   target?: ReminderTarget;
+  /** A screen to open when tapped, for a notice that isn't about one item. */
+  opens?: string;
 }
 
 export interface PlanOptions {
@@ -105,6 +110,8 @@ export interface PlanOptions {
   snoozes?: Snoozes;
   /** The signed-in account. Null or absent: no account, so every item is this phone's to remind. */
   me?: string | null;
+  /** The monthly summary (monthAhead.ts). Absent: off. */
+  monthAhead?: boolean;
 }
 
 // ─── Utility helpers ──────────────────────────────────────────────────────────
@@ -290,6 +297,22 @@ function buildGroupedNotifications(items: SinceItem[], opts: PlanOptions): Plann
   return results;
 }
 
+// ─── Month ahead ──────────────────────────────────────────────────────────────
+
+function buildMonthNotifications(items: SinceItem[], opts: PlanOptions): PlannedNotification[] {
+  return upcomingFirsts(opts.now).flatMap((first) => {
+    const due = dueInMonth(items, first).filter((i) => !silencedOn(first, snoozeEnd(i, opts)));
+    const body = monthBody(due.map((i) => i.name));
+    return body === null ? [] : [{
+      identifier: `${ID_PREFIX}month_${calendarDayKey(first)}`,
+      body,
+      triggerDate: atTime(first, opts.time ?? DEFAULT_REMINDER_TIME),
+      priority: PRIORITY.MONTH_AHEAD,
+      opens: OPEN_MONTH,
+    }];
+  });
+}
+
 // ─── Who is reminded ──────────────────────────────────────────────────────────
 
 /**
@@ -314,5 +337,6 @@ export function planNotifications(items: SinceItem[], opts: PlanOptions): Planne
   const mine = items.filter((item) => remindsMe(item, opts.me));
   const all = mine.flatMap((item) => buildItemNotifications(item, opts));
   all.push(...buildGroupedNotifications(mine, opts));
+  if (opts.monthAhead) all.push(...buildMonthNotifications(mine, opts));
   return applyDailyCap(all, opts.now);
 }

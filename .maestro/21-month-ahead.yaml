@@ -1,0 +1,31 @@
+appId: com.since.app
+name: Month ahead - see what's due soon, turn on the monthly summary
+---
+- runFlow: subflows/launch.yaml
+- tapOn:
+    id: "empty-setup-button"
+- extendedWaitUntil:
+    visible:
+      id: "setup-Test smoke alarms"
+    timeout: 10000
+# "Not sure" on something monthly comes due in about two weeks
+- tapOn:
+    id: "setup-Test smoke alarms"
+- tapOn:
+    id: "setup-add-button"
+- extendedWaitUntil:
+    visible:
+      id: "item-Test smoke alarms"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "main-month-button"
+- tapOn:
+    id: "main-month-button"
+- extendedWaitUntil:
+    visible:
+      id: "month-Test smoke alarms"
+    timeout: 10000
+- tapOn:
+    id: "month-ahead-switch"
+- takeScreenshot: 21-month-ahead

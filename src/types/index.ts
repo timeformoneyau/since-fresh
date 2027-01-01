@@ -96,6 +96,8 @@ export type RootStackParamList = {
   Add: { name: string; category: string; until?: { repeat: boolean } } | undefined;
   /** Tick common jobs off a list (domain/setup/jobs.ts). */
   HomeSetup: undefined;
+  /** Due now and in the next 30 days. */
+  MonthAhead: undefined;
   Edit: { itemId: string };
   /** snooze: open with the "Not yet" choices showing (from a reminder's button). */
   Detail: { itemId: string; snooze?: boolean };

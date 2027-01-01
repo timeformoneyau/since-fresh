@@ -25,6 +25,7 @@ import { reconcileDeviceOwnership, syncInBackground } from './src/domain/sync/en
 // App screens
 import MainListScreen from './src/screens/MainListScreen';
 import AddItemScreen from './src/screens/AddItemScreen';
+import MonthAheadScreen from './src/screens/MonthAheadScreen';
 import HomeSetupScreen from './src/screens/HomeSetupScreen';
 import EditItemScreen from './src/screens/EditItemScreen';
 import DetailScreen from './src/screens/DetailScreen';
@@ -86,6 +87,7 @@ function AppNavigator() {
       <AppStack.Screen name="Main" component={MainListScreen} options={{ headerShown: false }} />
       <AppStack.Screen name="Add" component={AddItemScreen} options={{ title: '' }} />
       <AppStack.Screen name="HomeSetup" component={HomeSetupScreen} options={{ title: '' }} />
+      <AppStack.Screen name="MonthAhead" component={MonthAheadScreen} options={{ title: '' }} />
       <AppStack.Screen name="Edit" component={EditItemScreen} options={{ title: '' }} />
       <AppStack.Screen name="Detail" component={DetailScreen} options={{ headerShown: false }} />
       <AppStack.Screen name="EditEntry" component={EditHistoryEntryScreen} options={{ title: '' }} />

@@ -20,6 +20,7 @@ import { todayString } from '../../utils/dateUtils';
 import { format } from 'date-fns';
 import { rescheduleAllNotifications } from '../../notifications/scheduler';
 import { saveReminderTime } from '../../notifications/reminderTimeStore';
+import { saveMonthAhead } from '../../notifications/monthAheadStore';
 import type { ReminderTime } from '../../notifications/reminderTime';
 import { enqueueUpsert, enqueueDelete, enqueueEntryUpsert, enqueueEntryDelete, parkedMessages } from '../sync/queue';
 import { syncInBackground } from '../sync/engine';
@@ -516,6 +517,12 @@ export async function applyRestore(backup: SinceItem[]): Promise<void> {
 /** Change the time of day reminders go out, and move every scheduled one to it. */
 export async function setReminderTime(time: ReminderTime): Promise<void> {
   await saveReminderTime(time);
+  await rescheduleAllNotifications(await loadItems());
+}
+
+/** Turn the monthly summary on or off (notifications/monthAhead.ts), on this phone. */
+export async function setMonthAhead(on: boolean): Promise<void> {
+  await saveMonthAhead(on);
   await rescheduleAllNotifications(await loadItems());
 }
 
