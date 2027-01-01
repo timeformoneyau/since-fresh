@@ -161,18 +161,41 @@ const SWITCH_REFUSED = "An item can't switch between \"since\" and \"until\" yet
 
 /**
  * Create a new item, persist it, and schedule its notifications.
+ */
+export async function createItem(input: CreateItemInput): Promise<DerivedItem> {
+  return (await createItems([input]))[0];
+}
+
+/**
+ * Create several items at once (home setup): saved and scheduled together, so
+ * it's all of them or none, and reminders are planned once.
  *
  * A "since" item is seeded with an initial history entry, so the log starts
  * from the date the user says it was last done. A date item ("until it's
  * due") starts with no history: it hasn't been done yet, and lastDoneDate is
  * today, the day it was added (due.ts).
  */
-export async function createItem(input: CreateItemInput): Promise<DerivedItem> {
+export async function createItems(inputs: CreateItemInput[]): Promise<DerivedItem[]> {
+  const household = await loadHouseholdState();
+  const added = inputs.map((input) => newItem(input, household));
+  const all = [...(await loadItems()), ...added];
+  await saveItems(all);
+  await rescheduleAllNotifications(all);
+
+  for (const item of added) await enqueueUpsert(item.id);
+  syncInBackground();
+
+  return added.map(deriveItem);
+}
+
+function newItem(input: CreateItemInput, household: Awaited<ReturnType<typeof loadHouseholdState>>): SinceItem {
   const now = new Date().toISOString();
   const dated = input.dueDate !== undefined && input.dueDate !== null;
   if (dated && !isDueDate(input.dueDate)) throw new Error(DUE_DATE_REFUSED);
   const lastDoneDate = dated ? todayString() : input.lastDoneDate;
-  const history: CompletionEvent[] = dated ? [] : [{ id: generateId(), date: lastDoneDate, createdAt: now }];
+  const history: CompletionEvent[] = dated ? [] : [
+    { id: generateId(), date: lastDoneDate, createdAt: now, ...(input.firstNote ? { note: input.firstNote } : {}) },
+  ];
   const item: SinceItem = {
     id: generateId(),
     name: input.name,
@@ -187,17 +210,10 @@ export async function createItem(input: CreateItemInput): Promise<DerivedItem> {
     ...(input.householdId && input.lookedAfterBy ? { lookedAfterBy: input.lookedAfterBy } : {}),
     ...(dated ? { dueDate: input.dueDate } : {}),
   };
-  if (!canLookAfter(item, item.lookedAfterBy ?? null, await loadHouseholdState())) {
+  if (!canLookAfter(item, item.lookedAfterBy ?? null, household)) {
     throw new Error(LOOK_AFTER_REFUSED);
   }
-  const all = [...(await loadItems()), item];
-  await saveItems(all);
-  await rescheduleAllNotifications(all);
-
-  await enqueueUpsert(item.id);
-  syncInBackground();
-
-  return deriveItem(item);
+  return item;
 }
 
 /**

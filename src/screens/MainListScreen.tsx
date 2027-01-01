@@ -71,6 +71,9 @@ function toRows(sorted: DerivedItem[], view: ListView, household: HouseholdState
   ]);
 }
 
+/** Offer the common jobs under the list until it has this many things. */
+const SETUP_OFFER_BELOW = 10;
+
 export default function MainListScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
@@ -230,6 +233,16 @@ export default function MainListScreen() {
             <Text style={styles.primaryCTAText}>Add something</Text>
           </TouchableOpacity>
 
+          <TouchableOpacity
+            style={styles.setupCTA}
+            testID="empty-setup-button"
+            onPress={() => navigation.navigate('HomeSetup')}
+            accessibilityRole="button"
+          >
+            <Text style={styles.setupText}>Set up my home</Text>
+            <Text style={type.secondary}>Tick common jobs off a list</Text>
+          </TouchableOpacity>
+
           <Text style={styles.quickStartLabel}>Or start with one of these</Text>
           {STARTERS.map((s) => (
             <TouchableOpacity
@@ -322,6 +335,16 @@ export default function MainListScreen() {
             lookedAfter={lookedAfterName(row.item, household)}
           />
         )}
+        ListFooterComponent={items.length < SETUP_OFFER_BELOW ? (
+          <TouchableOpacity
+            style={styles.setupLink}
+            testID="main-setup-button"
+            onPress={() => navigation.navigate('HomeSetup')}
+            accessibilityRole="button"
+          >
+            <Text style={styles.setupText}>Add common jobs from a list</Text>
+          </TouchableOpacity>
+        ) : null}
         contentContainerStyle={[styles.list, { paddingBottom: 32 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       />
@@ -447,12 +470,22 @@ const styles = StyleSheet.create({
     borderRadius: radius.button,
     alignSelf: 'flex-start',
     justifyContent: 'center',
-    marginBottom: 36,
+    marginBottom: 12,
   },
   primaryCTAText: {
     ...type.button,
     color: '#FFFFFF',
   },
+  setupCTA: {
+    borderWidth: 1.5,
+    borderColor: palette.navy,
+    borderRadius: radius.button,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    marginBottom: 32,
+  },
+  setupText: { ...type.button, color: palette.navy },
+  setupLink: { minHeight: TAP, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   quickStartLabel: {
     fontSize: 12,
     fontFamily: fonts.semibold,

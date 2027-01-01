@@ -94,6 +94,8 @@ export type RootStackParamList = {
   Main: undefined;
   /** A starter tapped on the empty list opens Add filled in with it. */
   Add: { name: string; category: string; until?: { repeat: boolean } } | undefined;
+  /** Tick common jobs off a list (domain/setup/jobs.ts). */
+  HomeSetup: undefined;
   Edit: { itemId: string };
   /** snooze: open with the "Not yet" choices showing (from a reminder's button). */
   Detail: { itemId: string; snooze?: boolean };

@@ -16,6 +16,8 @@ export interface CreateItemInput {
    * was added). Absent or null: "since I last did it", as before.
    */
   dueDate?: string | null;
+  /** A note for the first history entry ("since" items only), e.g. that its date is a guess. */
+  firstNote?: string;
 }
 
 export interface UpdateItemInput {

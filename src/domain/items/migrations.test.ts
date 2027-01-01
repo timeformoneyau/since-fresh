@@ -557,3 +557,10 @@ describe('buttons on reminders: nothing new is stored', () => {
     assert.deepEqual(due.target, { itemId: 'o', dueOn: '2027-01-09' });
   });
 });
+
+describe('home setup', () => {
+  test('an item added from the list, with its rough-date note, has the usual stored shape and loads unchanged', () => {
+    const item = { ...base, id: 's', name: 'Gutters', category: 'Household', lastDoneDate: '2026-10-04', history: [{ id: 'e', date: '2026-10-04', createdAt: base.createdAt, note: 'Rough date from setup' }], repeatValue: 12, repeatUnit: 'months' as const };
+    assert.deepEqual(parseAndMigrate(toEnvelope([item])), [item]);
+  });
+});

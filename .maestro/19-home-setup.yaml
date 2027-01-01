@@ -1,0 +1,32 @@
+appId: com.since.app
+name: Home setup - tick common jobs, add them all at once
+---
+- runFlow: subflows/launch.yaml
+- tapOn:
+    id: "empty-setup-button"
+- extendedWaitUntil:
+    visible:
+      id: "setup-Test smoke alarms"
+    timeout: 10000
+- tapOn:
+    id: "setup-Test smoke alarms"
+- assertVisible: "Last done"
+- tapOn:
+    id: "setup-Test smoke alarms-this-month"
+- scrollUntilVisible:
+    element:
+      id: "setup-Gutters"
+- tapOn:
+    id: "setup-Gutters"
+- assertVisible: "Add 2 things"
+- takeScreenshot: 19-home-setup
+- tapOn:
+    id: "setup-add-button"
+- extendedWaitUntil:
+    visible:
+      id: "item-Test smoke alarms"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "main-setup-button"
+- takeScreenshot: 19-home-setup-list
