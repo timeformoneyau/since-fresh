@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { format, subDays, subMonths, addDays } from 'date-fns';
+import { format, subDays } from 'date-fns';
 import App from '../../../App';
 import { createItem } from '../../domain/items/service';
 import { useScheduledStore, scheduled } from '../../notifications/__tests__/scheduled';
@@ -15,15 +15,16 @@ beforeEach(async () => {
 });
 
 async function seed() {
-  // Monthly, due in 10 days: coming up, due and overdue reminders ahead
+  // Every 30 days (not monthly: months differ in length, so the days until due would too).
+  // Due in 10 days: coming up, due and overdue reminders ahead
   await createItem({
     name: 'Air filter', category: 'Household',
-    lastDoneDate: ymd(addDays(subMonths(new Date(), 1), 10)), repeatValue: 1, repeatUnit: 'months',
+    lastDoneDate: ymd(subDays(new Date(), 20)), repeatValue: 30, repeatUnit: 'days',
   });
-  // Overdue, so grouped notices too
+  // 10 days overdue, so grouped notices too
   await createItem({
     name: 'Gutters', category: 'Household',
-    lastDoneDate: ymd(subDays(subMonths(new Date(), 1), 10)), repeatValue: 1, repeatUnit: 'months',
+    lastDoneDate: ymd(subDays(new Date(), 40)), repeatValue: 30, repeatUnit: 'days',
   });
 }
 
