@@ -201,6 +201,8 @@ function buildItemNotifications(item: SinceItem, opts: PlanOptions): PlannedNoti
       target,
     },
   ];
+  // Notice "on the day": the due reminder is the first one
+  if (threshold === 0) all.shift();
   if (!end) return all;
 
   // Snoozed: nothing until it ends, then one normal reminder that day

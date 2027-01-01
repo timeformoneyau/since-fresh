@@ -14,6 +14,8 @@ import { loadHouseholdState } from '../domain/household/store';
 import { isMuted } from '../domain/household/rules';
 import { loadSnoozes, saveSnoozes } from '../domain/snooze/store';
 import { pruneSnoozes } from '../domain/snooze/rules';
+import { loadNotices } from '../domain/notice/store';
+import { withNotice } from '../domain/notice/rules';
 import { loadReminderTime } from './reminderTimeStore';
 import { readPermission, type PermissionState } from './permission';
 import { REMINDER_CATEGORIES } from './actions';
@@ -38,7 +40,9 @@ export async function rescheduleAllNotifications(items: SinceItem[]): Promise<vo
   if (Object.keys(snoozes).length !== Object.keys(all).length) {
     await saveSnoozes(snoozes).catch(() => {});
   }
-  await engine.rescheduleAllNotifications(items.filter((i) => !isMuted(i, state)), {
+  const notices = await loadNotices();
+  const mine = items.filter((i) => !isMuted(i, state)).map((i) => withNotice(i, notices));
+  await engine.rescheduleAllNotifications(mine, {
     snoozes,
     time: await loadReminderTime(),
     me: state.userId,

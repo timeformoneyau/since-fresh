@@ -38,6 +38,8 @@ import { toBackup, readBackup, planRestore, describeRestore } from '../backup/ba
 import { loadHouseholdState } from '../household/store';
 import { canChangeSharing, canDelete, canLookAfter, isShared } from '../household/rules';
 import { loadSnoozes, saveSnoozes } from '../snooze/store';
+import { loadNotices, saveNotices } from '../notice/store';
+import { withNotice } from '../notice/rules';
 import { activeSnoozeUntil, canSnooze, makeSnooze, type SnoozeOption } from '../snooze/rules';
 
 export { canUndoDone } from './undo';
@@ -109,17 +111,18 @@ export async function countSyncProblems(): Promise<number> {
   return Object.keys(await parkedMessages(await loadItems())).length;
 }
 
-/** Derived fields plus this phone's snooze, if any. */
+/** Derived fields plus this phone's snooze and chosen notice, if any. */
 async function withSnoozes(items: SinceItem[]): Promise<DerivedItem[]> {
   const snoozes = await loadSnoozes();
+  const notices = await loadNotices();
   const now = new Date();
-  return items.map((i) => ({ ...deriveItem(i), snoozedUntil: activeSnoozeUntil(i, snoozes, now) }));
+  return items.map((i) => ({ ...deriveItem(withNotice(i, notices)), snoozedUntil: activeSnoozeUntil(i, snoozes, now) }));
 }
 
 /** Load all items, sorted for display, with derived fields attached. */
 export async function getDerivedItems(): Promise<DerivedItem[]> {
   const items = await loadItems();
-  return withSnoozes(sortItems(items));
+  return sortItems(await withSnoozes(items)) as DerivedItem[];
 }
 
 /** Load a single item by ID with derived fields. Returns null if not found. */
@@ -150,6 +153,20 @@ export async function clearSnooze(itemId: string): Promise<void> {
   await saveSnoozes(rest);
   await rescheduleAllNotifications(await loadItems());
   notifyItemsChanged();
+}
+
+/**
+ * How far ahead this phone reminds about an item, or null for the usual
+ * (notice/rules.ts). The item itself is untouched, so nothing syncs.
+ */
+export async function setNotice(itemId: string, days: number | null): Promise<void> {
+  const { items } = await loadOne(itemId);
+  const ids = new Set(items.map((i) => i.id));
+  const kept = Object.fromEntries(
+    Object.entries(await loadNotices()).filter(([id]) => ids.has(id) && id !== itemId),
+  );
+  await saveNotices(days === null ? kept : { ...kept, [itemId]: days });
+  await rescheduleAllNotifications(items);
 }
 
 /** Refused here, as the server would refuse it (005_looked_after_by.sql). */
@@ -441,6 +458,11 @@ export async function restoreDeletedItem(item: SinceItem): Promise<DerivedItem> 
   const items = await loadItems();
   const all = [...items, restored];
   await saveItems(all);
+  // Its notice on this phone follows it to the new id
+  const notices = await loadNotices();
+  if (notices[item.id] !== undefined) {
+    await saveNotices({ ...notices, [restored.id]: notices[item.id] }).catch(() => {});
+  }
   await rescheduleAllNotifications(all);
 
   await enqueueUpsert(restored.id);

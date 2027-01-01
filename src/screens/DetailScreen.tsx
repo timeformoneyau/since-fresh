@@ -18,6 +18,7 @@ import {
   setLookedAfterBy,
   snoozeItem,
   clearSnooze,
+  setNotice,
   getSyncProblem,
   onItemsChanged,
 } from '../domain/items/service';
@@ -65,6 +66,7 @@ import CategoryTile from '../components/CategoryTile';
 import StatusChip from '../components/StatusChip';
 import DatePickerModal from '../components/DatePickerModal';
 import LookAfterChoices from '../components/LookAfterChoices';
+import NoticeSection from '../components/NoticeSection';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'Detail'>;
 type Route = RouteProp<RootStackParamList, 'Detail'>;
@@ -176,6 +178,15 @@ export default function DetailScreen() {
     } catch {
       refresh();
       showToast({ message: "Couldn't snooze that. Please try again." });
+    }
+  }
+
+  async function handleNotice(days: number | null) {
+    try {
+      await setNotice(itemId, days);
+      await refresh();
+    } catch {
+      showToast({ message: "Couldn't save that. Please try again." });
     }
   }
 
@@ -334,6 +345,12 @@ export default function DetailScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        {repeating && (
+          <View style={styles.card}>
+            <NoticeSection item={item} onChange={handleNotice} />
+          </View>
+        )}
 
         {/* Who looks after this? (shared items: any member can choose) */}
         {canChooseWhoLooksAfter(item, household) && (

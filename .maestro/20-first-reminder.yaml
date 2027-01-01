@@ -1,0 +1,40 @@
+appId: com.since.app
+name: First reminder - choose how far ahead, on the item screen
+---
+- runFlow: subflows/launch.yaml
+- scrollUntilVisible:
+    element:
+      id: "starter-Dentist"
+- tapOn:
+    id: "starter-Dentist"
+- extendedWaitUntil:
+    visible:
+      id: "add-name-input"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "add-save-button"
+- tapOn:
+    id: "add-save-button"
+- extendedWaitUntil:
+    visible:
+      id: "item-Dentist"
+    timeout: 10000
+- tapOn:
+    id: "item-Dentist-history"
+- extendedWaitUntil:
+    visible:
+      id: "detail-notice-button"
+    timeout: 10000
+- assertVisible: "2 weeks before"
+- tapOn:
+    id: "detail-notice-button"
+- scrollUntilVisible:
+    element:
+      id: "notice-60"
+- takeScreenshot: 20-first-reminder
+- tapOn:
+    id: "notice-60"
+- extendedWaitUntil:
+    visible: "2 months before"
+    timeout: 10000

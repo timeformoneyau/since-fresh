@@ -43,4 +43,6 @@ export interface DerivedItem extends SinceItem {
   status: ItemStatus;
   /** YYYY-MM-DD the item's snooze ends, while snoozed on this phone. Never stored. */
   snoozedUntil?: string | null;
+  /** Days of notice chosen on this phone (notice/rules.ts). Never stored on the item. */
+  noticeDays?: number;
 }
