@@ -10,6 +10,7 @@ import {
   getDerivedItemById,
   markItemDone,
   undoMarkDone,
+  updateItem,
   addHistoryEntry,
   usualIntervalDays,
   gapsNewestFirst,
@@ -48,6 +49,8 @@ import {
   EMPTY_HISTORY,
 } from '../domain/items/display';
 import { DETAILS_COPY } from '../domain/items/details';
+import { everyText, type Interval } from '../domain/interval/rules';
+import { intervalSuggestion, keepInterval } from '../domain/interval/store';
 import { isDateItem, lastDoneOf } from '../domain/items/due';
 import { secondaryLine } from '../utils/statusUtils';
 import { parseDate, formatDisplay, formatShort, todayString } from '../utils/dateUtils';
@@ -86,6 +89,7 @@ export default function DetailScreen() {
   const [changingLookAfter, setChangingLookAfter] = useState(false);
   const [choosingSnooze, setChoosingSnooze] = useState(false);
   const [syncProblem, setSyncProblem] = useState<string | null>(null);
+  const [suggested, setSuggested] = useState<Interval | null>(null);
   const household = useHousehold();
   const showToast = useToast();
 
@@ -120,6 +124,7 @@ export default function DetailScreen() {
     const derived = await getDerivedItemById(itemId);
     if (!derived) { navigation.goBack(); return; }
     setItem(derived);
+    setSuggested(await intervalSuggestion(derived).catch(() => null));
     setSyncProblem(await getSyncProblem(itemId).catch(() => null));
   }, [itemId, navigation]);
 
@@ -186,6 +191,34 @@ export default function DetailScreen() {
     try {
       await setNotice(itemId, days);
       await refresh();
+    } catch {
+      showToast({ message: "Couldn't save that. Please try again." });
+    }
+  }
+
+  async function handleInterval(accept: boolean) {
+    if (!item || !suggested) return;
+    const before = { repeatValue: item.repeatValue, repeatUnit: item.repeatUnit };
+    try {
+      if (!accept) {
+        await keepInterval(itemId, suggested);
+        setSuggested(null);
+        return;
+      }
+      await updateItem(itemId, { repeatValue: suggested.value, repeatUnit: suggested.unit });
+      await refresh();
+      showToast({
+        message: `Now ${everyText(suggested)}`,
+        actionLabel: 'Undo',
+        onAction: async () => {
+          try {
+            await updateItem(itemId, before);
+            refresh();
+          } catch {
+            showToast({ message: "Couldn't undo. Please try again." });
+          }
+        },
+      });
     } catch {
       showToast({ message: "Couldn't save that. Please try again." });
     }
@@ -350,6 +383,22 @@ export default function DetailScreen() {
         {repeating && (
           <View style={[styles.card, styles.syncCard]}>
             <NoticeSection item={item} onChange={handleNotice} />
+          </View>
+        )}
+
+        {suggested && item.repeatValue !== null && item.repeatUnit !== null && (
+          <View style={[styles.card, styles.syncCard]} testID="detail-interval">
+            <Text style={type.body}>
+              You usually do this about {everyText(suggested)}. It's set to {everyText({ value: item.repeatValue, unit: item.repeatUnit })}.
+            </Text>
+            <View style={styles.snoozeRow}>
+              <TouchableOpacity style={styles.snoozeChip} onPress={() => handleInterval(true)} testID="interval-change" accessibilityRole="button">
+                <Text style={styles.secondaryBtnText}>Change it</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.snoozeChip} onPress={() => handleInterval(false)} testID="interval-keep" accessibilityRole="button">
+                <Text style={styles.secondaryBtnText}>Keep it</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 

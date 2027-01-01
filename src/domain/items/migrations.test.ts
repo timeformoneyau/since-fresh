@@ -13,6 +13,7 @@ import { parseReminderTime, serializeReminderTime } from '../../notifications/re
 import { parseListView, serializeListView } from '../listView/rules.ts';
 import { readPrefs } from '../../notifications/permission.ts';
 import { parseMonthAhead } from '../../notifications/monthAhead.ts';
+import { parseKept } from '../interval/rules.ts';
 import { parseNotices } from '../notice/rules.ts';
 import { planNotifications } from '../../notifications/plan.ts';
 
@@ -590,5 +591,11 @@ describe('details on an item', () => {
       const item = { ...plain, details };
       assert.deepEqual(parseAndMigrate(toEnvelope([item])), [item]);
     }
+  });
+});
+
+describe('repeat suggestions turned down, kept beside the list on this phone', () => {
+  test('nothing saved yet (every phone before this build) is none', () => {
+    assert.deepEqual(parseKept(null), {});
   });
 });
