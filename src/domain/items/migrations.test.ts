@@ -12,6 +12,7 @@ import { parseSnoozes, serializeSnoozes, makeSnooze } from '../snooze/rules.ts';
 import { parseReminderTime, serializeReminderTime } from '../../notifications/reminderTime.ts';
 import { parseListView, serializeListView } from '../listView/rules.ts';
 import { readPrefs } from '../../notifications/permission.ts';
+import { planNotifications } from '../../notifications/plan.ts';
 
 const base = {
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -531,5 +532,28 @@ describe("Until it's due: date items (dueDate)", () => {
     assert.equal(parsed.g.until, '2026-11-01');
     const now = new Date(2026, 9, 25);
     assert.deepEqual(parseSnoozes(serializeSnoozes({ g: makeSnooze(item, '1-week', now) })).g.lastDoneDate, '2026-01-01');
+  });
+});
+
+describe('buttons on reminders: nothing new is stored', () => {
+  test('a list saved by the current app loads unchanged, and its reminders name the right item and due date', () => {
+    const gutters = { ...base, id: 'g', name: 'Gutters', category: 'Household', lastDoneDate: '2026-12-10', history: [{ id: 'e', date: '2026-12-10' }], repeatValue: 30, repeatUnit: 'days' as const };
+    const rego = { ...base, id: 'rego', name: 'Car rego', category: 'Auto', lastDoneDate: '2026-10-25', history: [], repeatValue: 1, repeatUnit: 'years' as const, dueDate: '2027-03-05' };
+    const raw = toEnvelope([gutters, rego]);
+    const loaded = parseAndMigrate(raw);
+    assert.deepEqual(loaded, [gutters, rego]);
+
+    const plan = planNotifications(loaded, { now: new Date(2027, 0, 2, 8) });
+    const target = (id: string) => plan.find((n) => n.identifier === `since_${id}_due`)!.target;
+    assert.deepEqual(target('g'), { itemId: 'g', dueOn: '2027-01-09' });
+    assert.deepEqual(target('rego'), { itemId: 'rego', dueOn: '2027-03-05' });
+    // Planning reminders adds nothing to what is saved, so older builds read the same list
+    assert.equal(toEnvelope(loaded), raw);
+  });
+
+  test('a list from before history was kept also gets usable reminders', () => {
+    const [old] = parseAndMigrate(JSON.stringify([{ ...base, id: 'o', name: 'Dentist', category: 'Health', lastDoneDate: '2026-12-10', repeatValue: 30, repeatUnit: 'days' }]));
+    const due = planNotifications([old], { now: new Date(2027, 0, 2, 8) }).find((n) => n.identifier === 'since_o_due')!;
+    assert.deepEqual(due.target, { itemId: 'o', dueOn: '2027-01-09' });
   });
 });
