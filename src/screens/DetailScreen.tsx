@@ -47,6 +47,7 @@ import {
   NOT_YET,
   EMPTY_HISTORY,
 } from '../domain/items/display';
+import { DETAILS_COPY } from '../domain/items/details';
 import { isDateItem, lastDoneOf } from '../domain/items/due';
 import { secondaryLine } from '../utils/statusUtils';
 import { parseDate, formatDisplay, formatShort, todayString } from '../utils/dateUtils';
@@ -352,6 +353,26 @@ export default function DetailScreen() {
           </View>
         )}
 
+        {/* Details: part sizes, phone numbers, what it cost */}
+        <TouchableOpacity
+          style={[styles.card, styles.syncCard, styles.remindRow]}
+          onPress={() => navigation.navigate('EditDetails', { itemId: item.id })}
+          testID="detail-details-button"
+          accessibilityRole="button"
+          accessibilityLabel={item.details ? `Details: ${item.details}. Change` : DETAILS_COPY.add}
+        >
+          <View style={styles.grow}>
+            <Text style={styles.entryDate}>{DETAILS_COPY.heading}</Text>
+            {item.details ? (
+              // Phone numbers and links can be tapped
+              <Text style={styles.note} dataDetectorType="all" testID="detail-details">{item.details}</Text>
+            ) : (
+              <Text style={type.secondary}>{DETAILS_COPY.hint}</Text>
+            )}
+          </View>
+          <Text style={styles.cardLink}>{item.details ? 'Change' : 'Add'}</Text>
+        </TouchableOpacity>
+
         {/* Who looks after this? (shared items: any member can choose) */}
         {canChooseWhoLooksAfter(item, household) && (
           <View style={[styles.card, styles.syncCard]} testID="detail-look-after">
@@ -499,6 +520,8 @@ const DOT_TOP = 22;
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.background },
   shrink: { flexShrink: 1 },
+  grow: { flex: 1 },
+  cardLink: { fontFamily: fonts.semibold, fontSize: 14.5, color: palette.navy },
   right: { textAlign: 'right' },
 
   band: {

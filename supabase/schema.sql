@@ -1177,3 +1177,41 @@ drop trigger if exists items_due_date_before_write on public.items;
 create trigger items_due_date_before_write
   before insert or update on public.items
   for each row execute function public.items_due_date_before_write();
+
+-- ════ Details (migration 008) ════════════════════════════════════════════════
+-- A free-text note on the item itself. Over 5000 characters is refused with
+-- SN009, which the app parks.
+
+alter table public.items
+  add column if not exists details text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.items'::regclass and conname = 'items_details_length'
+  ) then
+    alter table public.items
+      add constraint items_details_length
+        check (details is null or char_length(details) <= 5000);
+  end if;
+end $$;
+
+create or replace function public.items_details_before_write()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if char_length(new.details) > 5000 and (tg_op = 'INSERT' or new.details is distinct from old.details) then
+    raise exception 'Details can be up to 5000 characters.'
+      using errcode = 'SN009', hint = 'since_item_details_too_long';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists items_details_before_write on public.items;
+create trigger items_details_before_write
+  before insert or update on public.items
+  for each row execute function public.items_details_before_write();

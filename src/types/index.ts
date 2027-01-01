@@ -61,6 +61,11 @@ export interface SinceItem {
    * once-off record (domain/items/due.ts).
    */
   dueDate?: string | null;
+  /**
+   * Free text about the item itself: part sizes, phone numbers, what it cost
+   * (domain/items/details.ts). Absent or null means none.
+   */
+  details?: string | null;
 }
 
 export type StatusLabel =
@@ -101,6 +106,7 @@ export type RootStackParamList = {
   Edit: { itemId: string };
   /** snooze: open with the "Not yet" choices showing (from a reminder's button). */
   Detail: { itemId: string; snooze?: boolean };
+  EditDetails: { itemId: string };
   EditEntry: { itemId: string; entryId: string };
   Account: undefined;
   // Signing in is optional and starts from Account (email, then a code).

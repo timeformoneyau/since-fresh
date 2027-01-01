@@ -124,6 +124,8 @@ export interface SyncPorts {
   afterMerge(items: SinceItem[]): Promise<void>;
   /** Store what this run parked, replacing what was stored. Optional: tests may leave it out. */
   parkChanges?(parked: Record<string, Parked>): Promise<void>;
+  /** Queue anything held back by an earlier sync that can go now. Optional: tests may leave it out. */
+  queueHeldBack?(): Promise<void>;
   /** Pure: what a thrown error means (classify.ts). */
   classifyError(error: unknown): SyncFailure;
 }
@@ -219,7 +221,14 @@ export function mergeItems(
       byId.set(cloud.id, cloud);
     } else if (!pending.items.has(cloud.id)) {
       // The cloud's fields win; history is merged entry by entry.
-      byId.set(cloud.id, { ...cloud, history: mine.history, lastDoneDate: mine.lastDoneDate });
+      byId.set(cloud.id, {
+        ...cloud,
+        // A cloud copy that says nothing about details (the column isn't
+        // there yet, or this phone's are still to send) doesn't clear them
+        ...(cloud.details === undefined && mine.details !== undefined ? { details: mine.details } : {}),
+        history: mine.history,
+        lastDoneDate: mine.lastDoneDate,
+      });
     }
   }
 
@@ -435,6 +444,8 @@ export async function runSync(ports: SyncPorts): Promise<SyncOutcome> {
     // The local list may belong to another account (see ownership.ts). Until
     // the sign-in rule has run, touch nothing: no push, no pull, no write.
     if (!(await ports.isOwnedBySignedInUser())) return 'skipped';
+
+    await ports.queueHeldBack?.();
 
     // ─── 1. Snapshot what we are about to push ──────────────────────────
     const queued = await ports.loadQueue();

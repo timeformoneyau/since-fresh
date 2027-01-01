@@ -36,6 +36,8 @@ export interface UpdateItemInput {
    * "since" item or cleared from a date item here.
    */
   dueDate?: string;
+  /** Free text about the item; empty clears it. Any member may change it. */
+  details?: string;
 }
 
 /** A SinceItem with all computed fields attached. Single source of truth for derived state. */

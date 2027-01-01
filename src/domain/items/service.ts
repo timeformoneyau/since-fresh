@@ -25,6 +25,7 @@ import type { ReminderTime } from '../../notifications/reminderTime';
 import { enqueueUpsert, enqueueDelete, enqueueEntryUpsert, enqueueEntryDelete, parkedMessages } from '../sync/queue';
 import { syncInBackground } from '../sync/engine';
 import { withoutCompletion, copyForRestore } from './undo';
+import { cleanDetails } from './details';
 import { isDateItem, isDueDate, dueDateAfterDone, nextDueOf } from './due';
 import {
   withHistory,
@@ -262,11 +263,12 @@ export async function updateItem(itemId: string, updates: UpdateItemInput): Prom
     throw new Error('Only the person who added this can change who it is for.');
   }
   const now = new Date().toISOString();
-  const { lastDoneDate, ...fields } = updates;
+  const { lastDoneDate, details, ...fields } = updates;
 
   let updated: SinceItem = {
     ...existing,
     ...fields,
+    ...(details !== undefined ? { details: cleanDetails(details) } : {}),
     id: existing.id,
     history: existing.history,
     createdAt: existing.createdAt,

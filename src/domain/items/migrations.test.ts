@@ -578,3 +578,17 @@ describe('month ahead, kept beside the list on this phone', () => {
     assert.equal(parseMonthAhead(null), false);
   });
 });
+
+describe('details on an item', () => {
+  const plain = { ...base, id: 'f', name: 'Air filter', category: 'Household', lastDoneDate: '2026-12-10', history: [{ id: 'e', date: '2026-12-10' }], repeatValue: 3, repeatUnit: 'months' as const };
+  test('a list saved by the current app, without details, loads unchanged', () => {
+    const raw = toEnvelope([plain]);
+    assert.equal(toEnvelope(parseAndMigrate(raw)), raw);
+  });
+  test('details (or none, once cleared) are kept', () => {
+    for (const details of ['400 x 600 mm\n08 8123 4567', null]) {
+      const item = { ...plain, details };
+      assert.deepEqual(parseAndMigrate(toEnvelope([item])), [item]);
+    }
+  });
+});

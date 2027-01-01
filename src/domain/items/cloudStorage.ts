@@ -11,6 +11,8 @@ import { SinceItem, CompletionEvent, RepeatUnit } from '../../types';
 import { requireSupabase } from '../../lib/supabase';
 import type { CloudItem, CloudEntry, EntryPush, EntryRow } from '../sync/runSync';
 import { serverTimeMs } from '../sync/runSync';
+import { isDetailsColumnMissing, sameColumns } from './details';
+import { forgetUnsentDetails, loadUnsentDetails, rememberUnsentDetails } from './detailsSync';
 import { lookedAfterBy } from '../household/rules';
 
 export interface ItemRow {
@@ -32,6 +34,8 @@ export interface ItemRow {
   looked_after_by?: string | null;
   /** Migration 007: "until it's due" (YYYY-MM-DD), or null. */
   due_date?: string | null;
+  /** Migration 008: free text about the item, or null. */
+  details?: string | null;
 }
 
 interface EntryDbRow {
@@ -67,6 +71,7 @@ export function rowToItem(row: ItemRow, me: string): CloudItem {
     ...(row.household_id !== undefined ? { householdId: row.household_id } : {}),
     ...(row.looked_after_by !== undefined ? { lookedAfterBy: row.looked_after_by } : {}),
     ...(row.due_date !== undefined ? { dueDate: row.due_date } : {}),
+    ...(row.details !== undefined ? { details: row.details } : {}),
   };
 }
 
@@ -131,7 +136,7 @@ async function allPages<T>(
  * never send them. A personal item always sends null: the server refuses a
  * person on an item with no household. due_date is sent the same way: only
  * once an item has had one (a date item, or one that was), so a "since" item
- * never sends it and older rows are left as they are.
+ * never sends it and older rows are left as they are. details likewise.
  */
 export function itemToRow(item: SinceItem, userId: string): ItemRow {
   return {
@@ -140,6 +145,7 @@ export function itemToRow(item: SinceItem, userId: string): ItemRow {
     ...(item.householdId !== undefined ? { household_id: item.householdId } : {}),
     ...(item.lookedAfterBy !== undefined ? { looked_after_by: lookedAfterBy(item) } : {}),
     ...(item.dueDate !== undefined ? { due_date: item.dueDate } : {}),
+    ...(item.details !== undefined ? { details: item.details } : {}),
     name: item.name,
     category: item.category,
     last_done_date: item.lastDoneDate,
@@ -169,7 +175,13 @@ export async function cloudLoadItems(since: string | null = null): Promise<Cloud
     return q.order('server_updated_at', { ascending: true }).order('id').range(a, b);
   });
   const me = await currentUserId();
-  return rows.map((r) => rowToItem(r, me));
+  // Details written here but never sent: the cloud's (empty) ones mustn't
+  // replace them (detailsSync.ts; runSync's merge keeps this phone's)
+  const unsent = new Set(await loadUnsentDetails());
+  return rows.map((r) => {
+    const { details, ...item } = rowToItem(r, me);
+    return details === undefined || unsent.has(r.id) ? item : { ...item, details };
+  });
 }
 
 /** History entries changed since `since`, or all of them; optionally only for some items. */
@@ -249,19 +261,39 @@ export async function cloudUpsertMany(items: SinceItem[]): Promise<void> {
   const mine = items.filter((i) => !i.ownerId || i.ownerId === userId);
   const theirs = items.filter((i) => i.ownerId && i.ownerId !== userId);
 
-  if (mine.length > 0) {
+  // Rows with different columns go separately: in one request, a column only
+  // some rows carry is sent as null for the others, clearing it in the cloud
+  for (const rows of sameColumns(mine.map((item) => itemToRow(item, userId)))) {
     // The key is (user_id, id): two accounts may hold the same item id.
-    const { error } = await supabase
-      .from('items')
-      .upsert(mine.map((item) => itemToRow(item, userId)), { onConflict: 'user_id,id' });
-    if (error) throw error;
+    await sendRows(rows, (r) => supabase.from('items').upsert(r, { onConflict: 'user_id,id' }));
   }
   for (const item of theirs) {
     // An item no longer shared updates nothing; the next household check drops it
-    const { user_id: owner, id, created_at: _created, ...fields } = itemToRow(item, userId);
-    const { error } = await supabase.from('items').update(fields).eq('user_id', owner).eq('id', id);
-    if (error) throw error;
+    await sendRows([itemToRow(item, userId)], ([row]) => {
+      const { user_id: owner, id, created_at: _created, ...fields } = row;
+      return supabase.from('items').update(fields).eq('user_id', owner).eq('id', id);
+    });
   }
+}
+
+/**
+ * Send rows; on a project without migration 008, send them again without
+ * their details and remember which, so they go later (detailsSync.ts).
+ */
+async function sendRows(
+  rows: ItemRow[],
+  send: (rows: ItemRow[]) => PromiseLike<{ error: unknown }>,
+): Promise<void> {
+  const withDetails = rows.filter((r) => r.details !== undefined).map((r) => r.id);
+  let { error } = await send(rows);
+  if (error && withDetails.length > 0 && isDetailsColumnMissing(error)) {
+    // Remembered first: if this stops part way, they're sent again, not lost
+    await rememberUnsentDetails(withDetails);
+    ({ error } = await send(rows.map(({ details: _later, ...r }) => r)));
+  } else if (!error && withDetails.length > 0) {
+    await forgetUnsentDetails(withDetails);
+  }
+  if (error) throw error;
 }
 
 /**

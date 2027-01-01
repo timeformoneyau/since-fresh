@@ -23,6 +23,7 @@ import {
   cloudDeleteMany,
   cloudLoadTombstones,
 } from '../items/cloudStorage';
+import { detailsReadyToSend, forgetUnsentDetails } from '../items/detailsSync';
 import { loadCursor, saveCursor, clearCursor } from './cursor';
 import { isCloudSyncConfigured, getSupabase } from '../../lib/supabase';
 import { loadQueue, removeFromQueue, enqueueUpsert, clearQueue, forgetQueuedItems, parkChanges } from './queue';
@@ -106,6 +107,10 @@ const ports: SyncPorts = {
   },
   afterMerge: rescheduleAllNotifications,
   parkChanges,
+  // Details written before the database could hold them (detailsSync.ts)
+  queueHeldBack: async () => {
+    for (const id of await detailsReadyToSend()) await enqueueUpsert(id);
+  },
   classifyError: classifySyncError,
 };
 
@@ -227,6 +232,7 @@ async function clearLocalData(): Promise<void> {
   await clearItems();
   await clearQueue();
   await clearCursor();
+  await forgetUnsentDetails();
   await clearHouseholdState();
   await clearLastSyncedAt();
   await cancelAllReminders();
