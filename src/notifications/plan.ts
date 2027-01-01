@@ -49,6 +49,7 @@ import { parseDate } from '../utils/dateUtils.ts';
 import { nextDueOf, comingUpDays } from '../domain/items/due.ts';
 import { activeSnoozeUntil, type Snoozes } from '../domain/snooze/rules.ts';
 import { lookedAfterBy } from '../domain/household/rules.ts';
+import { CATEGORY_COMING_UP, CATEGORY_DUE, type ReminderTarget } from './actions.ts';
 
 // ─── Configuration ────────────────────────────────────────────────────────────
 
@@ -93,6 +94,9 @@ export interface PlannedNotification {
   body: string;
   triggerDate: Date;
   priority: Priority;
+  /** Which buttons it shows, and the item they act on (actions.ts). Grouped notices have neither. */
+  category?: string;
+  target?: ReminderTarget;
 }
 
 export interface PlanOptions {
@@ -169,6 +173,7 @@ function buildItemNotifications(item: SinceItem, opts: PlanOptions): PlannedNoti
   const time = opts.time ?? DEFAULT_REMINDER_TIME;
   const threshold = comingUpDays(item)!;
   const end = snoozeEnd(item, opts);
+  const target = { itemId: item.id, dueOn: calendarDayKey(nextDue) };
 
   const all: PlannedNotification[] = [
     {
@@ -176,18 +181,24 @@ function buildItemNotifications(item: SinceItem, opts: PlanOptions): PlannedNoti
       body: `${item.name} due in ${dayLabel(threshold)}`,
       triggerDate: atTime(addDays(nextDue, -threshold), time),
       priority: PRIORITY.COMING_UP,
+      category: CATEGORY_COMING_UP,
+      target,
     },
     {
       identifier: `${ID_PREFIX}${item.id}_due`,
       body: `${item.name} due today`,
       triggerDate: atTime(nextDue, time),
       priority: PRIORITY.DUE_TODAY,
+      category: CATEGORY_DUE,
+      target,
     },
     {
       identifier: `${ID_PREFIX}${item.id}_overdue_7`,
       body: `${item.name} overdue by ${dayLabel(7)}`,
       triggerDate: atTime(addDays(nextDue, 7), time),
       priority: PRIORITY.OVERDUE_7,
+      category: CATEGORY_DUE,
+      target,
     },
   ];
   if (!end) return all;
@@ -201,6 +212,8 @@ function buildItemNotifications(item: SinceItem, opts: PlanOptions): PlannedNoti
       body: overdueBy > 0 ? `${item.name} overdue by ${dayLabel(overdueBy)}` : `${item.name} due today`,
       triggerDate: atTime(end, time),
       priority: PRIORITY.OVERDUE_7,
+      category: CATEGORY_DUE,
+      target,
     },
   ];
 }

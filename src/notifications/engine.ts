@@ -15,7 +15,12 @@ async function commitNotifications(toSchedule: PlannedNotification[]): Promise<v
     try {
       await Notifications.scheduleNotificationAsync({
         identifier: n.identifier,
-        content: { title: 'Since', body: n.body },
+        content: {
+          title: 'Since',
+          body: n.body,
+          ...(n.category ? { categoryIdentifier: n.category } : {}),
+          ...(n.target ? { data: { ...n.target } } : {}),
+        },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: n.triggerDate,

@@ -95,7 +95,8 @@ export type RootStackParamList = {
   /** A starter tapped on the empty list opens Add filled in with it. */
   Add: { name: string; category: string; until?: { repeat: boolean } } | undefined;
   Edit: { itemId: string };
-  Detail: { itemId: string };
+  /** snooze: open with the "Not yet" choices showing (from a reminder's button). */
+  Detail: { itemId: string; snooze?: boolean };
   EditEntry: { itemId: string; entryId: string };
   Account: undefined;
   // Signing in is optional and starts from Account (email, then a code).

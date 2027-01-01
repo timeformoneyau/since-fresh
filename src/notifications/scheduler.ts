@@ -16,6 +16,7 @@ import { loadSnoozes, saveSnoozes } from '../domain/snooze/store';
 import { pruneSnoozes } from '../domain/snooze/rules';
 import { loadReminderTime } from './reminderTimeStore';
 import { readPermission, type PermissionState } from './permission';
+import { REMINDER_CATEGORIES } from './actions';
 
 /**
  * Reschedule every reminder for the list as it now stands.
@@ -63,6 +64,19 @@ export async function setUpReminderChannel(): Promise<void> {
       name: 'Since reminders',
       importance: Notifications.AndroidImportance.DEFAULT,
     });
+  }
+}
+
+/**
+ * Register the buttons reminders show (actions.ts). Call on startup, before
+ * scheduling. Each one opens Since, where the Done is recorded and can be undone.
+ */
+export async function setUpReminderButtons(): Promise<void> {
+  for (const { identifier, actions } of REMINDER_CATEGORIES) {
+    await Notifications.setNotificationCategoryAsync(
+      identifier,
+      actions.map((a) => ({ ...a, options: { opensAppToForeground: true } })),
+    );
   }
 }
 

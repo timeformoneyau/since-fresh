@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Switch } from 'react-native';
 import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -19,6 +19,7 @@ import {
   snoozeItem,
   clearSnooze,
   getSyncProblem,
+  onItemsChanged,
 } from '../domain/items/service';
 import { canSnooze, snoozeNote, SNOOZE_OPTIONS, type SnoozeOption } from '../domain/snooze/rules';
 import { useHousehold } from '../components/useHousehold';
@@ -75,7 +76,7 @@ export default function DetailScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
   const insets = useSafeAreaInsets();
-  const { itemId } = route.params;
+  const { itemId, snooze } = route.params;
   const [item, setItem] = useState<DerivedItem | null>(null);
   const [pickingPastDate, setPickingPastDate] = useState(false);
   const [changingRemind, setChangingRemind] = useState(false);
@@ -120,6 +121,16 @@ export default function DetailScreen() {
   }, [itemId, navigation]);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+
+  // Done on a reminder, or its undo, while this screen is showing
+  useEffect(() => onItemsChanged(() => { if (navigation.isFocused()) refresh(); }), [refresh, navigation]);
+
+  // "Not yet" on a reminder: show the choices, once
+  useEffect(() => {
+    if (!snooze) return;
+    setChoosingSnooze(true);
+    navigation.setParams({ snooze: undefined });
+  }, [snooze, navigation]);
 
   async function handleMarkDone() {
     if (!item) return;
