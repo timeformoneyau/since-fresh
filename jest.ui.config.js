@@ -14,6 +14,8 @@ module.exports = {
     ...androidPreset.transform,
     [JS]: [jsTransformer, { ...jsOptions, configFile: require.resolve('expo/internal/babel-preset.js') }],
   },
+  // Jest's resolver doesn't read this package's "./*" exports; Metro does
+  moduleNameMapper: { ...androidPreset.moduleNameMapper, '^chrono-node/(.+)$': '<rootDir>/node_modules/chrono-node/dist/cjs/locales/$1/index.js' },
   testMatch: ['<rootDir>/src/**/__tests__/**/*.ui.test.tsx'],
   setupFilesAfterEnv: ['<rootDir>/jest.ui.setup.js'],
 };

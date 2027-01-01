@@ -70,6 +70,10 @@ interface Props {
   /** Start the stepper at a keyword suggestion as the name is typed (Add only). */
   suggestFromName?: boolean;
   autoFocusName?: boolean;
+  /** The repeat in `initial` was given by the person, so a suggestion from the name doesn't replace it. */
+  repeatGiven?: boolean;
+  /** Shown under the title (Add: the one-line field). */
+  header?: React.ReactNode;
   onSubmit: (values: ItemFormValues) => void;
   /** Extra content at the end of the form, under the last card (Edit: delete). */
   footer?: React.ReactNode;
@@ -99,6 +103,8 @@ export default function ItemForm({
   dateHelp,
   suggestFromName,
   autoFocusName,
+  repeatGiven = false,
+  header,
   onSubmit,
   footer,
   householdName,
@@ -122,7 +128,7 @@ export default function ItemForm({
   });
   const [repeatUnit, setRepeatUnit] = useState<RepeatUnit>(initial.repeatUnit ?? 'days');
   const repeatValue = convertRepeat(repeatSource.value, repeatSource.unit, repeatUnit);
-  const [intervalTouched, setIntervalTouched] = useState(false);
+  const [intervalTouched, setIntervalTouched] = useState(repeatGiven);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showNameHint, setShowNameHint] = useState(false);
   // "Until it's due" (date items)
@@ -210,6 +216,7 @@ export default function ItemForm({
         keyboardShouldPersistTaps="handled"
       >
         <Text style={type.screenTitle} accessibilityRole="header">{title}</Text>
+        {header}
 
         {/* 1. Name */}
         <View style={styles.card}>

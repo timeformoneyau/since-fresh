@@ -1,0 +1,31 @@
+appId: com.since.app
+name: One line - say or type it, check the form, save
+---
+- runFlow: subflows/launch.yaml
+- tapOn:
+    id: "main-add-button"
+- extendedWaitUntil:
+    visible:
+      id: "add-quick-open"
+    timeout: 10000
+- tapOn:
+    id: "add-quick-open"
+- extendedWaitUntil:
+    visible:
+      id: "add-quick-input"
+    timeout: 10000
+- tapOn:
+    id: "add-quick-input"
+- inputText: "haircut every 7 weeks last done yesterday"
+- tapOn:
+    id: "add-quick-fill"
+- extendedWaitUntil:
+    visible: "Filled in below. Check it, then save."
+    timeout: 10000
+- takeScreenshot: 23-quick-line
+- tapOn:
+    id: "add-save-button"
+- extendedWaitUntil:
+    visible:
+      id: "item-Haircut"
+    timeout: 10000
