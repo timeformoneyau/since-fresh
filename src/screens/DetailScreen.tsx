@@ -347,14 +347,14 @@ export default function DetailScreen() {
         </View>
 
         {repeating && (
-          <View style={styles.card}>
+          <View style={[styles.card, styles.syncCard]}>
             <NoticeSection item={item} onChange={handleNotice} />
           </View>
         )}
 
         {/* Who looks after this? (shared items: any member can choose) */}
         {canChooseWhoLooksAfter(item, household) && (
-          <View style={styles.card} testID="detail-look-after">
+          <View style={[styles.card, styles.syncCard]} testID="detail-look-after">
             <Text style={[styles.entryDate, styles.lookAfterHeading]}>{LOOK_AFTER_COPY.question}</Text>
             <LookAfterChoices
               prefix="detail"
@@ -369,7 +369,7 @@ export default function DetailScreen() {
 
         {/* Remind me about this (shared items: each member's own choice) */}
         {isShared(item) && household.household && (
-          <View style={[styles.card, styles.remindRow]}>
+          <View style={[styles.card, styles.syncCard, styles.remindRow]}>
             <View style={styles.shrink}>
               <Text style={styles.entryDate}>Remind me about this</Text>
               <Text style={type.secondary}>Shared with {household.household.name}. This only changes your reminders.</Text>
