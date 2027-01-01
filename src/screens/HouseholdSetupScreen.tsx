@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 import { createHousehold, joinHousehold, householdErrorMessage } from '../domain/household/service';
+import { codeFromInput } from '../domain/household/joinLink';
 import { HOUSEHOLD_RULES, agreeToRulesText } from '../domain/household/report';
 import { syncNow } from '../domain/sync/engine';
 import { colours } from '../theme/tokens';
@@ -18,9 +19,11 @@ type Route = RouteProp<RootStackParamList, 'HouseholdSetup'>;
 export default function HouseholdSetupScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
-  const { mode } = useRoute<Route>().params;
+  const { mode, code } = useRoute<Route>().params;
   const joining = mode === 'join';
-  const [first, setFirst] = useState(''); // household name, or the code
+  const [first, setFirst] = useState(code ?? ''); // household name, or the code
+  // Another invite link opened while this screen is showing
+  useEffect(() => { if (code) setFirst(code); }, [code]);
   const [myName, setMyName] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -68,12 +71,12 @@ export default function HouseholdSetupScreen() {
               style={[s.input, joining && s.codeInput]}
               testID="household-first-input"
               value={first}
-              onChangeText={(t) => { setFirst(joining ? t.toUpperCase() : t); setError(''); }}
+              onChangeText={(t) => { setFirst(joining ? codeFromInput(t) : t); setError(''); }}
               placeholder={joining ? 'ABCD-EFGH' : 'e.g. Home'}
               placeholderTextColor={colours.textMuted}
               autoCapitalize={joining ? 'characters' : 'words'}
               autoCorrect={false}
-              maxLength={joining ? 9 : 60}
+              maxLength={joining ? 1000 : 60}
               accessibilityLabel={joining ? 'Code' : 'Household name'}
             />
           </View>

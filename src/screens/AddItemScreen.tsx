@@ -1,12 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 import { createItem } from '../domain/items/service';
 import { todayString } from '../utils/dateUtils';
-import ItemForm from '../components/ItemForm';
+import ItemForm, { type ItemFormValues } from '../components/ItemForm';
 import { useHousehold } from '../components/useHousehold';
-import { getSuggestion } from '../utils/suggestions';
+import QuickLineCard from '../components/QuickLineCard';
+import { parseLine, type QuickLine } from '../domain/quick/parse';
+import { getSuggestion, suggestCategory } from '../utils/suggestions';
 import { lookAfterChoices } from '../domain/household/service';
 import { needsReminderExplanation } from '../notifications/permissionFlow';
 
@@ -19,12 +21,26 @@ export default function AddItemScreen() {
   // From a starter: its name, category and usual gap, all still editable
   const starter = useRoute<RouteProp<RootStackParamList, 'Add'>>().params;
   const usual = starter ? getSuggestion(starter.name) : null;
+  // One line, typed or spoken: the form starts again filled in from it
+  const [line, setLine] = useState('');
+  const [filled, setFilled] = useState<{ times: number; from: QuickLine } | null>(null);
+
+  function fillIn(): boolean {
+    const from = parseLine(line, new Date());
+    if (from) setFilled({ times: (filled?.times ?? 0) + 1, from });
+    return from !== null;
+  }
 
   return (
     <ItemForm
+      key={filled?.times ?? 0}
       prefix="add"
       title="Track something"
-      initial={{
+      header={starter ? undefined : (
+        <QuickLineCard line={line} onLine={setLine} onFillIn={fillIn} filled={filled !== null} />
+      )}
+      repeatGiven={!!filled?.from.repeat}
+      initial={filled ? fromLine(filled.from) : {
         name: starter?.name ?? '',
         category: starter?.category ?? 'Other',
         lastDoneDate: todayString(),
@@ -36,7 +52,7 @@ export default function AddItemScreen() {
       submitLabel="Track this"
       dateHelp="This becomes the first entry in its history. You can add or edit past entries later."
       suggestFromName
-      autoFocusName={!starter}
+      autoFocusName={!starter && !filled}
       householdName={household?.name}
       lookAfter={household ? { choices: lookAfterChoices(state), me: state.userId } : undefined}
       onSubmit={async ({ shared, lookedAfterBy, ...values }) => {
@@ -52,4 +68,17 @@ export default function AddItemScreen() {
       }}
     />
   );
+}
+
+/** What a line leaves out starts as on an empty form. */
+function fromLine({ name, dueDate, lastDoneDate, repeat }: QuickLine): ItemFormValues {
+  const usual = getSuggestion(name);
+  return {
+    name,
+    category: suggestCategory(name) ?? 'Other',
+    lastDoneDate: lastDoneDate ?? todayString(),
+    repeatValue: repeat?.value ?? (dueDate ? null : usual?.repeatValue ?? 30),
+    repeatUnit: repeat?.unit ?? (dueDate ? null : usual?.repeatUnit ?? 'days'),
+    ...(dueDate ? { dueDate } : {}),
+  };
 }

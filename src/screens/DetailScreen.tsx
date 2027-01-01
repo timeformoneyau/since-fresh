@@ -10,6 +10,7 @@ import {
   getDerivedItemById,
   markItemDone,
   undoMarkDone,
+  updateItem,
   addHistoryEntry,
   usualIntervalDays,
   gapsNewestFirst,
@@ -18,6 +19,7 @@ import {
   setLookedAfterBy,
   snoozeItem,
   clearSnooze,
+  setNotice,
   getSyncProblem,
   onItemsChanged,
 } from '../domain/items/service';
@@ -46,6 +48,9 @@ import {
   NOT_YET,
   EMPTY_HISTORY,
 } from '../domain/items/display';
+import { DETAILS_COPY } from '../domain/items/details';
+import { everyText, type Interval } from '../domain/interval/rules';
+import { intervalSuggestion, keepInterval } from '../domain/interval/store';
 import { isDateItem, lastDoneOf } from '../domain/items/due';
 import { secondaryLine } from '../utils/statusUtils';
 import { parseDate, formatDisplay, formatShort, todayString } from '../utils/dateUtils';
@@ -65,6 +70,7 @@ import CategoryTile from '../components/CategoryTile';
 import StatusChip from '../components/StatusChip';
 import DatePickerModal from '../components/DatePickerModal';
 import LookAfterChoices from '../components/LookAfterChoices';
+import NoticeSection from '../components/NoticeSection';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'Detail'>;
 type Route = RouteProp<RootStackParamList, 'Detail'>;
@@ -83,6 +89,7 @@ export default function DetailScreen() {
   const [changingLookAfter, setChangingLookAfter] = useState(false);
   const [choosingSnooze, setChoosingSnooze] = useState(false);
   const [syncProblem, setSyncProblem] = useState<string | null>(null);
+  const [suggested, setSuggested] = useState<Interval | null>(null);
   const household = useHousehold();
   const showToast = useToast();
 
@@ -117,6 +124,7 @@ export default function DetailScreen() {
     const derived = await getDerivedItemById(itemId);
     if (!derived) { navigation.goBack(); return; }
     setItem(derived);
+    setSuggested(await intervalSuggestion(derived).catch(() => null));
     setSyncProblem(await getSyncProblem(itemId).catch(() => null));
   }, [itemId, navigation]);
 
@@ -176,6 +184,43 @@ export default function DetailScreen() {
     } catch {
       refresh();
       showToast({ message: "Couldn't snooze that. Please try again." });
+    }
+  }
+
+  async function handleNotice(days: number | null) {
+    try {
+      await setNotice(itemId, days);
+      await refresh();
+    } catch {
+      showToast({ message: "Couldn't save that. Please try again." });
+    }
+  }
+
+  async function handleInterval(accept: boolean) {
+    if (!item || !suggested) return;
+    const before = { repeatValue: item.repeatValue, repeatUnit: item.repeatUnit };
+    try {
+      if (!accept) {
+        await keepInterval(itemId, suggested);
+        setSuggested(null);
+        return;
+      }
+      await updateItem(itemId, { repeatValue: suggested.value, repeatUnit: suggested.unit });
+      await refresh();
+      showToast({
+        message: `Now ${everyText(suggested)}`,
+        actionLabel: 'Undo',
+        onAction: async () => {
+          try {
+            await updateItem(itemId, before);
+            refresh();
+          } catch {
+            showToast({ message: "Couldn't undo. Please try again." });
+          }
+        },
+      });
+    } catch {
+      showToast({ message: "Couldn't save that. Please try again." });
     }
   }
 
@@ -335,9 +380,51 @@ export default function DetailScreen() {
           </TouchableOpacity>
         </View>
 
+        {repeating && (
+          <View style={[styles.card, styles.syncCard]}>
+            <NoticeSection item={item} onChange={handleNotice} />
+          </View>
+        )}
+
+        {suggested && item.repeatValue !== null && item.repeatUnit !== null && (
+          <View style={[styles.card, styles.syncCard]} testID="detail-interval">
+            <Text style={type.body}>
+              You usually do this about {everyText(suggested)}. It's set to {everyText({ value: item.repeatValue, unit: item.repeatUnit })}.
+            </Text>
+            <View style={styles.snoozeRow}>
+              <TouchableOpacity style={styles.snoozeChip} onPress={() => handleInterval(true)} testID="interval-change" accessibilityRole="button">
+                <Text style={styles.secondaryBtnText}>Change it</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.snoozeChip} onPress={() => handleInterval(false)} testID="interval-keep" accessibilityRole="button">
+                <Text style={styles.secondaryBtnText}>Keep it</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* Details: part sizes, phone numbers, what it cost */}
+        <TouchableOpacity
+          style={[styles.card, styles.syncCard, styles.remindRow]}
+          onPress={() => navigation.navigate('EditDetails', { itemId: item.id })}
+          testID="detail-details-button"
+          accessibilityRole="button"
+          accessibilityLabel={item.details ? `Details: ${item.details}. Change` : DETAILS_COPY.add}
+        >
+          <View style={styles.grow}>
+            <Text style={styles.entryDate}>{DETAILS_COPY.heading}</Text>
+            {item.details ? (
+              // Phone numbers and links can be tapped
+              <Text style={styles.note} dataDetectorType="all" testID="detail-details">{item.details}</Text>
+            ) : (
+              <Text style={type.secondary}>{DETAILS_COPY.hint}</Text>
+            )}
+          </View>
+          <Text style={styles.cardLink}>{item.details ? 'Change' : 'Add'}</Text>
+        </TouchableOpacity>
+
         {/* Who looks after this? (shared items: any member can choose) */}
         {canChooseWhoLooksAfter(item, household) && (
-          <View style={styles.card} testID="detail-look-after">
+          <View style={[styles.card, styles.syncCard]} testID="detail-look-after">
             <Text style={[styles.entryDate, styles.lookAfterHeading]}>{LOOK_AFTER_COPY.question}</Text>
             <LookAfterChoices
               prefix="detail"
@@ -352,7 +439,7 @@ export default function DetailScreen() {
 
         {/* Remind me about this (shared items: each member's own choice) */}
         {isShared(item) && household.household && (
-          <View style={[styles.card, styles.remindRow]}>
+          <View style={[styles.card, styles.syncCard, styles.remindRow]}>
             <View style={styles.shrink}>
               <Text style={styles.entryDate}>Remind me about this</Text>
               <Text style={type.secondary}>Shared with {household.household.name}. This only changes your reminders.</Text>
@@ -482,6 +569,8 @@ const DOT_TOP = 22;
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.background },
   shrink: { flexShrink: 1 },
+  grow: { flex: 1 },
+  cardLink: { fontFamily: fonts.semibold, fontSize: 14.5, color: palette.navy },
   right: { textAlign: 'right' },
 
   band: {

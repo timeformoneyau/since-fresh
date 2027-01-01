@@ -20,10 +20,12 @@ import { todayString } from '../../utils/dateUtils';
 import { format } from 'date-fns';
 import { rescheduleAllNotifications } from '../../notifications/scheduler';
 import { saveReminderTime } from '../../notifications/reminderTimeStore';
+import { saveMonthAhead } from '../../notifications/monthAheadStore';
 import type { ReminderTime } from '../../notifications/reminderTime';
 import { enqueueUpsert, enqueueDelete, enqueueEntryUpsert, enqueueEntryDelete, parkedMessages } from '../sync/queue';
 import { syncInBackground } from '../sync/engine';
 import { withoutCompletion, copyForRestore } from './undo';
+import { cleanDetails } from './details';
 import { isDateItem, isDueDate, dueDateAfterDone, nextDueOf } from './due';
 import {
   withHistory,
@@ -38,6 +40,8 @@ import { toBackup, readBackup, planRestore, describeRestore } from '../backup/ba
 import { loadHouseholdState } from '../household/store';
 import { canChangeSharing, canDelete, canLookAfter, isShared } from '../household/rules';
 import { loadSnoozes, saveSnoozes } from '../snooze/store';
+import { loadNotices, saveNotices } from '../notice/store';
+import { withNotice } from '../notice/rules';
 import { activeSnoozeUntil, canSnooze, makeSnooze, type SnoozeOption } from '../snooze/rules';
 
 export { canUndoDone } from './undo';
@@ -109,17 +113,18 @@ export async function countSyncProblems(): Promise<number> {
   return Object.keys(await parkedMessages(await loadItems())).length;
 }
 
-/** Derived fields plus this phone's snooze, if any. */
+/** Derived fields plus this phone's snooze and chosen notice, if any. */
 async function withSnoozes(items: SinceItem[]): Promise<DerivedItem[]> {
   const snoozes = await loadSnoozes();
+  const notices = await loadNotices();
   const now = new Date();
-  return items.map((i) => ({ ...deriveItem(i), snoozedUntil: activeSnoozeUntil(i, snoozes, now) }));
+  return items.map((i) => ({ ...deriveItem(withNotice(i, notices)), snoozedUntil: activeSnoozeUntil(i, snoozes, now) }));
 }
 
 /** Load all items, sorted for display, with derived fields attached. */
 export async function getDerivedItems(): Promise<DerivedItem[]> {
   const items = await loadItems();
-  return withSnoozes(sortItems(items));
+  return sortItems(await withSnoozes(items)) as DerivedItem[];
 }
 
 /** Load a single item by ID with derived fields. Returns null if not found. */
@@ -152,6 +157,20 @@ export async function clearSnooze(itemId: string): Promise<void> {
   notifyItemsChanged();
 }
 
+/**
+ * How far ahead this phone reminds about an item, or null for the usual
+ * (notice/rules.ts). The item itself is untouched, so nothing syncs.
+ */
+export async function setNotice(itemId: string, days: number | null): Promise<void> {
+  const { items } = await loadOne(itemId);
+  const ids = new Set(items.map((i) => i.id));
+  const kept = Object.fromEntries(
+    Object.entries(await loadNotices()).filter(([id]) => ids.has(id) && id !== itemId),
+  );
+  await saveNotices(days === null ? kept : { ...kept, [itemId]: days });
+  await rescheduleAllNotifications(items);
+}
+
 /** Refused here, as the server would refuse it (005_looked_after_by.sql). */
 const LOOK_AFTER_REFUSED = 'Only someone in the household can look after a shared item.';
 
@@ -161,18 +180,41 @@ const SWITCH_REFUSED = "An item can't switch between \"since\" and \"until\" yet
 
 /**
  * Create a new item, persist it, and schedule its notifications.
+ */
+export async function createItem(input: CreateItemInput): Promise<DerivedItem> {
+  return (await createItems([input]))[0];
+}
+
+/**
+ * Create several items at once (home setup): saved and scheduled together, so
+ * it's all of them or none, and reminders are planned once.
  *
  * A "since" item is seeded with an initial history entry, so the log starts
  * from the date the user says it was last done. A date item ("until it's
  * due") starts with no history: it hasn't been done yet, and lastDoneDate is
  * today, the day it was added (due.ts).
  */
-export async function createItem(input: CreateItemInput): Promise<DerivedItem> {
+export async function createItems(inputs: CreateItemInput[]): Promise<DerivedItem[]> {
+  const household = await loadHouseholdState();
+  const added = inputs.map((input) => newItem(input, household));
+  const all = [...(await loadItems()), ...added];
+  await saveItems(all);
+  await rescheduleAllNotifications(all);
+
+  for (const item of added) await enqueueUpsert(item.id);
+  syncInBackground();
+
+  return added.map(deriveItem);
+}
+
+function newItem(input: CreateItemInput, household: Awaited<ReturnType<typeof loadHouseholdState>>): SinceItem {
   const now = new Date().toISOString();
   const dated = input.dueDate !== undefined && input.dueDate !== null;
   if (dated && !isDueDate(input.dueDate)) throw new Error(DUE_DATE_REFUSED);
   const lastDoneDate = dated ? todayString() : input.lastDoneDate;
-  const history: CompletionEvent[] = dated ? [] : [{ id: generateId(), date: lastDoneDate, createdAt: now }];
+  const history: CompletionEvent[] = dated ? [] : [
+    { id: generateId(), date: lastDoneDate, createdAt: now, ...(input.firstNote ? { note: input.firstNote } : {}) },
+  ];
   const item: SinceItem = {
     id: generateId(),
     name: input.name,
@@ -187,17 +229,10 @@ export async function createItem(input: CreateItemInput): Promise<DerivedItem> {
     ...(input.householdId && input.lookedAfterBy ? { lookedAfterBy: input.lookedAfterBy } : {}),
     ...(dated ? { dueDate: input.dueDate } : {}),
   };
-  if (!canLookAfter(item, item.lookedAfterBy ?? null, await loadHouseholdState())) {
+  if (!canLookAfter(item, item.lookedAfterBy ?? null, household)) {
     throw new Error(LOOK_AFTER_REFUSED);
   }
-  const all = [...(await loadItems()), item];
-  await saveItems(all);
-  await rescheduleAllNotifications(all);
-
-  await enqueueUpsert(item.id);
-  syncInBackground();
-
-  return deriveItem(item);
+  return item;
 }
 
 /**
@@ -228,11 +263,12 @@ export async function updateItem(itemId: string, updates: UpdateItemInput): Prom
     throw new Error('Only the person who added this can change who it is for.');
   }
   const now = new Date().toISOString();
-  const { lastDoneDate, ...fields } = updates;
+  const { lastDoneDate, details, ...fields } = updates;
 
   let updated: SinceItem = {
     ...existing,
     ...fields,
+    ...(details !== undefined ? { details: cleanDetails(details) } : {}),
     id: existing.id,
     history: existing.history,
     createdAt: existing.createdAt,
@@ -425,6 +461,11 @@ export async function restoreDeletedItem(item: SinceItem): Promise<DerivedItem> 
   const items = await loadItems();
   const all = [...items, restored];
   await saveItems(all);
+  // Its notice on this phone follows it to the new id
+  const notices = await loadNotices();
+  if (notices[item.id] !== undefined) {
+    await saveNotices({ ...notices, [restored.id]: notices[item.id] }).catch(() => {});
+  }
   await rescheduleAllNotifications(all);
 
   await enqueueUpsert(restored.id);
@@ -478,6 +519,12 @@ export async function applyRestore(backup: SinceItem[]): Promise<void> {
 /** Change the time of day reminders go out, and move every scheduled one to it. */
 export async function setReminderTime(time: ReminderTime): Promise<void> {
   await saveReminderTime(time);
+  await rescheduleAllNotifications(await loadItems());
+}
+
+/** Turn the monthly summary on or off (notifications/monthAhead.ts), on this phone. */
+export async function setMonthAhead(on: boolean): Promise<void> {
+  await saveMonthAhead(on);
   await rescheduleAllNotifications(await loadItems());
 }
 

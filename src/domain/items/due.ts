@@ -16,6 +16,7 @@
 
 import { addDays, addMonths, addWeeks, addYears, format } from 'date-fns';
 import type { RepeatUnit, SinceItem } from '../../types';
+import type { WithNotice } from '../notice/rules';
 import { comingUpThreshold, getNextDueDate, intervalToDays, parseDate } from '../../utils/dateUtils.ts';
 
 /** A real calendar date written YYYY-MM-DD. */
@@ -62,10 +63,14 @@ export const DATE_ITEM_MIN_NOTICE_DAYS = 7;
  * the reminder. Since items: by interval, as before (1 to 45 days). Date
  * items: the same, but never under a week. A one-off date item's interval is
  * the time from when it was added (or last done) to its due date.
+ *
+ * A notice chosen on this phone (notice/rules.ts) is used instead. 0 means
+ * "on the day": nothing ahead.
  */
-export function comingUpDays(item: SinceItem): number | null {
+export function comingUpDays(item: WithNotice): number | null {
   const due = nextDueOf(item);
   if (!due) return null;
+  if (item.noticeDays !== undefined) return item.noticeDays;
   if (typeof item.dueDate !== 'string') {
     return comingUpThreshold(intervalToDays(item.repeatValue!, item.repeatUnit!));
   }

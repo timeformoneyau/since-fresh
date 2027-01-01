@@ -16,6 +16,8 @@ export interface CreateItemInput {
    * was added). Absent or null: "since I last did it", as before.
    */
   dueDate?: string | null;
+  /** A note for the first history entry ("since" items only), e.g. that its date is a guess. */
+  firstNote?: string;
 }
 
 export interface UpdateItemInput {
@@ -34,6 +36,8 @@ export interface UpdateItemInput {
    * "since" item or cleared from a date item here.
    */
   dueDate?: string;
+  /** Free text about the item; empty clears it. Any member may change it. */
+  details?: string;
 }
 
 /** A SinceItem with all computed fields attached. Single source of truth for derived state. */
@@ -41,4 +45,6 @@ export interface DerivedItem extends SinceItem {
   status: ItemStatus;
   /** YYYY-MM-DD the item's snooze ends, while snoozed on this phone. Never stored. */
   snoozedUntil?: string | null;
+  /** Days of notice chosen on this phone (notice/rules.ts). Never stored on the item. */
+  noticeDays?: number;
 }

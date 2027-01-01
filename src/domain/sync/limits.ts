@@ -3,7 +3,7 @@
  * Pure, so it runs under `npm test`.
  *
  * The server refuses an item or entry over a limit with its own SQLSTATE
- * (SN001–SN007). That refusal is permanent: sending the same change again
+ * (SN001–SN009). That refusal is permanent: sending the same change again
  * gets the same answer. So sync doesn't retry it or let it hold up the rest
  * of the queue. It parks the change ("can't sync yet"): the data stays on the
  * phone, the item says what to change, and editing the item tries again
@@ -17,11 +17,12 @@
 import type { SinceItem } from '../../types';
 import { isDueDate } from '../items/due.ts';
 
-/** The same numbers as 006_play_hardening.sql. The screens stay well inside them. */
+/** The same numbers as 006_play_hardening.sql (details: 008). The screens stay well inside them. */
 export const LIMITS = {
   name: 500,
   category: 100,
   note: 5000,
+  details: 5000,
   historyEntries: 20000,
   historyBytes: 10 * 1024 * 1024,
 } as const;
@@ -35,6 +36,7 @@ export const REFUSAL = {
   tooManyEntries: 'SN006',
   tooManyItems: 'SN007',
   dueDateInvalid: 'SN008',
+  detailsTooLong: 'SN009',
 } as const;
 
 /** The hint each code carries, for a server that reports the hint but not the code. */
@@ -47,6 +49,7 @@ const BY_HINT: Record<string, string> = {
   since_too_many_entries: REFUSAL.tooManyEntries,
   since_too_many_items: REFUSAL.tooManyItems,
   since_item_due_date_invalid: REFUSAL.dueDateInvalid,
+  since_item_details_too_long: REFUSAL.detailsTooLong,
 };
 
 /**
@@ -75,6 +78,7 @@ export const PARKED_COPY: Record<string, string> = {
   [REFUSAL.tooManyItems]:
     "Your account has reached 5,000 items, so this one can't sync yet. Delete some you no longer need and it will go through.",
   [REFUSAL.dueDateInvalid]: "This item's due date can't be read. Choose it again and it will go through.",
+  [REFUSAL.detailsTooLong]: "This item's details are too long to sync. Shorten them and it will go through.",
 };
 
 const FALLBACK = "This item can't sync yet. Edit it and it will try again.";
@@ -111,6 +115,7 @@ export function itemProblem(item: SinceItem): string | null {
   if (item.dueDate !== undefined && item.dueDate !== null && !isDueDate(item.dueDate)) {
     return REFUSAL.dueDateInvalid;
   }
+  if (chars(item.details) > LIMITS.details) return REFUSAL.detailsTooLong;
   const history = Array.isArray(item.history) ? item.history : [];
   if (history.length > LIMITS.historyEntries) return REFUSAL.historyTooManyEntries;
   if (history.some((e) => noteProblem(e?.note))) return REFUSAL.noteTooLong;

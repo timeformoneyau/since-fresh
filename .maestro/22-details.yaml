@@ -1,0 +1,43 @@
+appId: com.since.app
+name: Details - write a part size on an item and see it there
+---
+- runFlow: subflows/launch.yaml
+- scrollUntilVisible:
+    element:
+      id: "starter-Dentist"
+- tapOn:
+    id: "starter-Dentist"
+- extendedWaitUntil:
+    visible:
+      id: "add-name-input"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "add-save-button"
+- tapOn:
+    id: "add-save-button"
+- extendedWaitUntil:
+    visible:
+      id: "item-Dentist"
+    timeout: 10000
+- tapOn:
+    id: "item-Dentist-history"
+- scrollUntilVisible:
+    element:
+      id: "detail-details-button"
+- tapOn:
+    id: "detail-details-button"
+- extendedWaitUntil:
+    visible:
+      id: "details-input"
+    timeout: 10000
+- tapOn:
+    id: "details-input"
+- inputText: "Ask for Dr Lee"
+# Save has to be reachable with the keyboard up
+- takeScreenshot: 22-details-keyboard
+- tapOn:
+    id: "details-save-button"
+- extendedWaitUntil:
+    visible: "Ask for Dr Lee"
+    timeout: 10000

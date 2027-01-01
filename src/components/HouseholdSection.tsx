@@ -18,6 +18,7 @@ import {
   type Member,
   type Invite,
 } from '../domain/household/service';
+import { joinMessage } from '../domain/household/joinLink';
 import { syncNow } from '../domain/sync/engine';
 import { SUPPORT_EMAIL, HOUSEHOLD_RULES, reportProblemUrl } from '../domain/household/report';
 import { useHousehold } from './useHousehold';
@@ -60,7 +61,7 @@ export default function HouseholdSection() {
   }
 
   function shareCode(code: string) {
-    Share.share({ message: `Join my household on Since. In the app, go to Account → Join a household and enter ${code}` })
+    Share.share({ message: joinMessage(code) })
       .catch(() => {});
   }
 

@@ -49,6 +49,12 @@ export function getSuggestion(name: string): Suggestion | null {
   return null;
 }
 
+/** The category of a starter like this, if there is one. */
+export function suggestCategory(name: string): string | null {
+  const lower = name.toLowerCase();
+  return RULES.find((r) => r.starter && r.keywords.some((kw) => lower.includes(kw)))?.starter?.category ?? null;
+}
+
 /**
  * Names that usually have a date to work to rather than a last time done.
  * Add only preselects "Until it's due" for them; nothing else changes.

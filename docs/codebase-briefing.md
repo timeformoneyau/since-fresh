@@ -107,9 +107,10 @@ once-off record. Undo puts the due date back. How an item is tracked can't be sw
 once off. Stored data changes are additive only (rollbacks run older code on newer data); every
 new shape gets a case in `src/domain/items/migrations.test.ts`.
 
-Cloud (`supabase/schema.sql`, migrations `002`–`007`): `items` (server-set `server_updated_at`,
+Cloud (`supabase/schema.sql`, migrations `002`–`008`): `items` (server-set `server_updated_at`,
 `kind`, `household_id`, `looked_after_by`, `due_date` (text, 007; a value that isn't a real
-YYYY-MM-DD date is refused with SN008, which sync parks)), `deleted_items` (tombstones), `completion_events` (one row per entry,
+YYYY-MM-DD date is refused with SN008, which sync parks), `details` (free text, 008; over 5000 characters
+is SN009)), `deleted_items` (tombstones), `completion_events` (one row per entry,
 soft deleted), `households`, `household_members`, `household_invites`, `item_mutes`,
 `household_join_failures` (failed invite codes, for the rate limit; no client access).
 Membership changes only through database functions (`create_household`, `create_invite`,
@@ -431,6 +432,9 @@ scheduling and sync in step.
   (or once off), and their Done doesn't move the due date. Nothing is lost: they keep the item
   and never send `due_date`. "Add a past entry" on a date item is a record only; it doesn't move
   the due date (Done does).
+- **Details** (`items.details`, migration 008, `domain/items/details.ts`). The app works before 008
+  is run: the item syncs without its details, which stay on the phone (`detailsSync.ts` remembers
+  the ids) and are sent at the first sync after the column exists. Older builds ignore them.
 - **Supabase is configured** (`extra.supabaseUrl` / publishable `extra.supabaseAnonKey` in
   `app.json`; schema in `supabase/schema.sql`; migrations 003 and 004 applied 20 Oct 2026,
   005 on 23 Oct 2026; 006 (Play hardening) is run by hand, in order, after 005).

@@ -19,7 +19,7 @@ async function commitNotifications(toSchedule: PlannedNotification[]): Promise<v
           title: 'Since',
           body: n.body,
           ...(n.category ? { categoryIdentifier: n.category } : {}),
-          ...(n.target ? { data: { ...n.target } } : {}),
+          ...(n.target ? { data: { ...n.target } } : n.opens ? { data: { opens: n.opens } } : {}),
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,

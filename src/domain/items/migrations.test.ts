@@ -12,6 +12,9 @@ import { parseSnoozes, serializeSnoozes, makeSnooze } from '../snooze/rules.ts';
 import { parseReminderTime, serializeReminderTime } from '../../notifications/reminderTime.ts';
 import { parseListView, serializeListView } from '../listView/rules.ts';
 import { readPrefs } from '../../notifications/permission.ts';
+import { parseMonthAhead } from '../../notifications/monthAhead.ts';
+import { parseKept } from '../interval/rules.ts';
+import { parseNotices } from '../notice/rules.ts';
 import { planNotifications } from '../../notifications/plan.ts';
 
 const base = {
@@ -555,5 +558,44 @@ describe('buttons on reminders: nothing new is stored', () => {
     const [old] = parseAndMigrate(JSON.stringify([{ ...base, id: 'o', name: 'Dentist', category: 'Health', lastDoneDate: '2026-12-10', repeatValue: 30, repeatUnit: 'days' }]));
     const due = planNotifications([old], { now: new Date(2027, 0, 2, 8) }).find((n) => n.identifier === 'since_o_due')!;
     assert.deepEqual(due.target, { itemId: 'o', dueOn: '2027-01-09' });
+  });
+});
+
+describe('home setup', () => {
+  test('an item added from the list, with its rough-date note, has the usual stored shape and loads unchanged', () => {
+    const item = { ...base, id: 's', name: 'Gutters', category: 'Household', lastDoneDate: '2026-10-04', history: [{ id: 'e', date: '2026-10-04', createdAt: base.createdAt, note: 'Rough date from setup' }], repeatValue: 12, repeatUnit: 'months' as const };
+    assert.deepEqual(parseAndMigrate(toEnvelope([item])), [item]);
+  });
+});
+
+describe('first reminder (notice), kept beside the list on this phone', () => {
+  test('nothing saved yet (every phone before this build) is no choices, so reminders are as before', () => {
+    assert.deepEqual(parseNotices(null), {});
+  });
+});
+
+describe('month ahead, kept beside the list on this phone', () => {
+  test('nothing saved yet (every phone before this build) is off, so no new notification appears', () => {
+    assert.equal(parseMonthAhead(null), false);
+  });
+});
+
+describe('details on an item', () => {
+  const plain = { ...base, id: 'f', name: 'Air filter', category: 'Household', lastDoneDate: '2026-12-10', history: [{ id: 'e', date: '2026-12-10' }], repeatValue: 3, repeatUnit: 'months' as const };
+  test('a list saved by the current app, without details, loads unchanged', () => {
+    const raw = toEnvelope([plain]);
+    assert.equal(toEnvelope(parseAndMigrate(raw)), raw);
+  });
+  test('details (or none, once cleared) are kept', () => {
+    for (const details of ['400 x 600 mm\n08 8123 4567', null]) {
+      const item = { ...plain, details };
+      assert.deepEqual(parseAndMigrate(toEnvelope([item])), [item]);
+    }
+  });
+});
+
+describe('repeat suggestions turned down, kept beside the list on this phone', () => {
+  test('nothing saved yet (every phone before this build) is none', () => {
+    assert.deepEqual(parseKept(null), {});
   });
 });

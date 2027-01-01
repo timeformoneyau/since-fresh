@@ -61,6 +61,11 @@ export interface SinceItem {
    * once-off record (domain/items/due.ts).
    */
   dueDate?: string | null;
+  /**
+   * Free text about the item itself: part sizes, phone numbers, what it cost
+   * (domain/items/details.ts). Absent or null means none.
+   */
+  details?: string | null;
 }
 
 export type StatusLabel =
@@ -94,9 +99,14 @@ export type RootStackParamList = {
   Main: undefined;
   /** A starter tapped on the empty list opens Add filled in with it. */
   Add: { name: string; category: string; until?: { repeat: boolean } } | undefined;
+  /** Tick common jobs off a list (domain/setup/jobs.ts). */
+  HomeSetup: undefined;
+  /** Due now and in the next 30 days. */
+  MonthAhead: undefined;
   Edit: { itemId: string };
   /** snooze: open with the "Not yet" choices showing (from a reminder's button). */
   Detail: { itemId: string; snooze?: boolean };
+  EditDetails: { itemId: string };
   EditEntry: { itemId: string; entryId: string };
   Account: undefined;
   // Signing in is optional and starts from Account (email, then a code).
@@ -104,8 +114,8 @@ export type RootStackParamList = {
   ChangeEmail: undefined;
   // Shared by sign-in and email change (domain/auth/codes.ts).
   EnterCode: { email: string; purpose: 'sign_in' | 'email_change' };
-  // Create a household, or join one with a code
-  HouseholdSetup: { mode: 'create' | 'join' };
+  // Create a household, or join one with a code (filled in from an invite link)
+  HouseholdSetup: { mode: 'create' | 'join'; code?: string };
   // Once, after the first repeating item is saved (notifications/permission.ts)
   RemindersPermission: undefined;
 };
