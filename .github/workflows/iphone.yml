@@ -1,0 +1,71 @@
+name: iPhone check
+
+# Builds the iPhone app for Apple's simulator and opens it, so iPhone support
+# doesn't break unnoticed. It needs no Apple account and publishes nothing:
+# putting Since on a real iPhone needs the Apple Developer Program.
+# Information only: a release doesn't wait for it.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - app.json
+      - app.config.js
+      - package-lock.json
+      - index.ts
+      - .github/workflows/iphone.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: iPhone simulator
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      SINCE_LOCAL_ONLY: '1'
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Generate the native iPhone project
+        run: npx expo prebuild --platform ios --no-install
+      - name: Install native libraries
+        working-directory: ios
+        run: pod install
+      - name: Build for the simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Since.xcworkspace -scheme Since -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            | grep -E "error:|warning: .*Since/|BUILD" 
+      - name: Open it
+        run: |
+          APP=$(find ios/build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          PID=$(xcrun simctl launch "$UDID" com.since.app | awk '{print $2}')
+          sleep 30
+          xcrun simctl io "$UDID" screenshot iphone.png
+          # Still running after 30 seconds: it started without crashing
+          kill -0 "$PID"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screenshot
+          path: iphone.png
+          if-no-files-found: ignore
+          retention-days: 14

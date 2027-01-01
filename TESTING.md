@@ -28,7 +28,7 @@ After a merge, the **Release** workflow runs the type check and tests again befo
 - **How things look and feel on your own phone:** your keyboard, exact spacing around the status bar and navigation bar, fonts. The emulator is a standard Pixel-style virtual phone.
 - **Exact positions on screen.** Flows show that buttons *work*, for example that a tap on ＋ opens Add, but can't measure where they sit. The screenshots let you look.
 - **Notification timing.** Tests check *what* gets scheduled, not that it arrives at 9am.
-- **iOS.**
+- **iPhone.** The **iPhone check** only builds the app for Apple's simulator and confirms it opens. Nothing on a real iPhone is tested.
 
 ## How to read a failed check
 
