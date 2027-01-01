@@ -114,8 +114,8 @@ export type RootStackParamList = {
   ChangeEmail: undefined;
   // Shared by sign-in and email change (domain/auth/codes.ts).
   EnterCode: { email: string; purpose: 'sign_in' | 'email_change' };
-  // Create a household, or join one with a code
-  HouseholdSetup: { mode: 'create' | 'join' };
+  // Create a household, or join one with a code (filled in from an invite link)
+  HouseholdSetup: { mode: 'create' | 'join'; code?: string };
   // Once, after the first repeating item is saved (notifications/permission.ts)
   RemindersPermission: undefined;
 };
