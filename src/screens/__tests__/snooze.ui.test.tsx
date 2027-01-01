@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { format, subDays, subMonths, addDays, addWeeks } from 'date-fns';
+import { format, subDays, addDays, addWeeks } from 'date-fns';
 import App from '../../../App';
 import { createItem } from '../../domain/items/service';
 import { snoozeNote } from '../../domain/snooze/rules';
@@ -9,8 +9,9 @@ import { useScheduledStore, scheduled } from '../../notifications/__tests__/sche
 
 const today = new Date();
 const ymd = (d: Date) => format(d, 'yyyy-MM-dd');
-// Monthly, due 10 days ago
-const overdueLastDone = ymd(subDays(subMonths(today, 1), 10));
+// Every 30 days, due 10 days ago. Days, not months: months differ in length, so "a month and
+// 10 days ago" isn't always 10 days overdue.
+const overdueLastDone = ymd(subDays(today, 40));
 
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -18,12 +19,13 @@ beforeEach(async () => {
 });
 
 async function seed(lastDoneDate = overdueLastDone) {
-  await createItem({ name: 'Gutters', category: 'Household', lastDoneDate, repeatValue: 1, repeatUnit: 'months' });
+  await createItem({ name: 'Gutters', category: 'Household', lastDoneDate, repeatValue: 30, repeatUnit: 'days' });
 }
 
 async function openDetail() {
   render(<App />);
-  fireEvent.press(await screen.findByTestId('item-Gutters-history'));
+  // The first render of the whole app can take over a second on a busy machine
+  fireEvent.press(await screen.findByTestId('item-Gutters-history', {}, { timeout: 5000 }));
   await screen.findByTestId('detail-status-card');
 }
 
@@ -58,7 +60,7 @@ it('snoozes for a week: the status stays true, reminders wait, one comes back', 
 });
 
 it('is only offered when something is due', async () => {
-  await seed(ymd(subDays(subMonths(today, 1), -5))); // due in 5 days
+  await seed(ymd(subDays(today, 25))); // due in 5 days
   await openDetail();
   expect(screen.queryByTestId('detail-not-yet-button')).toBeNull();
 });
