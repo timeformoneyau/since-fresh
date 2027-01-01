@@ -88,6 +88,20 @@ describe('How do you want to track it?', () => {
     expect((await loadItems())[0]).toMatchObject({ repeatValue: 1, repeatUnit: 'years', dueDate: quickPickDate(1, 'years', todayString()) });
   });
 
+  it('changing the unit converts the number, and switching back gives it again', async () => {
+    const name = await openAdd();
+    fireEvent.changeText(name, 'Home insurance');
+    fireEvent.press(screen.getByTestId('add-repeat-after-yes'));
+    fireEvent.press(screen.getByTestId('add-unit-months'));
+    expect(screen.getByTestId('add-repeat-value')).toHaveTextContent('12');
+    fireEvent.press(screen.getByTestId('add-stepper-plus'));
+    expect(screen.getByTestId('add-repeat-value')).toHaveTextContent('13');
+    fireEvent.press(screen.getByTestId('add-unit-years'));
+    expect(screen.getByTestId('add-repeat-value')).toHaveTextContent('1');
+    fireEvent.press(screen.getByTestId('add-unit-months'));
+    expect(screen.getByTestId('add-repeat-value')).toHaveTextContent('13');
+  });
+
   it('the car rego starter opens on Until, repeating yearly, asking the date', async () => {
     render(<App />);
     expect(await screen.findByText('Every year, from its due date')).toBeTruthy();
