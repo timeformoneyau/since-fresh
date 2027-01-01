@@ -5,6 +5,7 @@ import type { RootStackParamList } from '../types';
 import { isCloudSyncConfigured } from '../lib/supabase';
 import { getSignedInUser } from '../domain/auth/service';
 import { getHouseholdState } from '../domain/household/service';
+import { itemFromLink } from '../domain/links';
 import { codeFromLink } from '../domain/household/joinLink';
 import { useToast } from './Toast';
 
@@ -14,17 +15,18 @@ let openedWith: string | null = null;
 let waiting: string | null = null;
 
 /** For tests: forget links already handled. */
-export function resetJoinLinks(): void {
+export function resetLinks(): void {
   openedWith = null;
   waiting = null;
 }
 
 /**
- * Opens the Join screen, code filled in, from an invite link
- * (household/joinLink.ts). Signed out, it asks for that first and opens the
+ * Acts on links that open Since (domain/links.ts). An item link, from the
+ * widget, opens that item. An invite link opens the Join screen, code filled in
+ * (household/joinLink.ts): signed out, it asks for that first and opens the
  * screen afterwards. Nothing is joined without a tap there. Renders nothing.
  */
-export default function JoinLinks({
+export default function Links({
   navigation,
 }: {
   navigation: NavigationContainerRefWithCurrent<RootStackParamList>;
@@ -32,8 +34,6 @@ export default function JoinLinks({
   const showToast = useToast();
 
   useEffect(() => {
-    if (!isCloudSyncConfigured()) return;
-
     let retry: ReturnType<typeof setTimeout> | undefined;
 
     async function go() {
@@ -59,7 +59,18 @@ export default function JoinLinks({
       navigation.navigate('HouseholdSetup', { mode: 'join', code });
     }
 
+    function openItem(itemId: string) {
+      if (navigation.isReady()) navigation.navigate('Detail', { itemId });
+      else retry = setTimeout(() => openItem(itemId), 100);
+    }
+
     function receive(url: string | null) {
+      const itemId = itemFromLink(url);
+      if (itemId) {
+        openItem(itemId);
+        return;
+      }
+      if (!isCloudSyncConfigured()) return;
       const code = codeFromLink(url);
       if (!code) return;
       waiting = code;

@@ -1,0 +1,46 @@
+appId: com.since.app
+name: Widget - put it on the home screen, see what's next, open an item from it
+---
+- runFlow: subflows/launch.yaml
+- scrollUntilVisible:
+    element:
+      id: "starter-Dentist"
+- tapOn:
+    id: "starter-Dentist"
+- extendedWaitUntil:
+    visible:
+      id: "add-name-input"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "add-save-button"
+- tapOn:
+    id: "add-save-button"
+- extendedWaitUntil:
+    visible:
+      id: "item-Dentist"
+    timeout: 10000
+- tapOn:
+    id: "main-account-button"
+- scrollUntilVisible:
+    element:
+      id: "settings-add-widget"
+- tapOn:
+    id: "settings-add-widget"
+# Android's own prompt, from the launcher
+- extendedWaitUntil:
+    visible: "(?i)add to home screen|add automatically|add"
+    timeout: 20000
+- takeScreenshot: 24-widget-prompt
+- tapOn: "(?i)add to home screen|add automatically|add"
+- pressKey: Home
+# The widget is drawn as a picture, so it's found by its spoken labels
+- extendedWaitUntil:
+    visible: "Dentist, .*"
+    timeout: 30000
+- takeScreenshot: 24-widget
+- tapOn: "Dentist, .*"
+- extendedWaitUntil:
+    visible:
+      id: "detail-status-card"
+    timeout: 20000

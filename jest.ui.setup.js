@@ -33,6 +33,21 @@ jest.mock('expo-notifications', () => ({
   SchedulableTriggerInputTypes: { DATE: 'date' },
 }));
 
+// Background work and the home-screen widget are native
+jest.mock('expo-background-task', () => ({
+  registerTaskAsync: jest.fn(async () => {}),
+  BackgroundTaskResult: { Success: 1, Failed: 2 },
+}));
+jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
+jest.mock('react-native-android-widget', () => ({
+  requestWidgetUpdate: jest.fn(async () => {}),
+  requestPinWidget: jest.fn(async () => true),
+  registerWidgetTaskHandler: jest.fn(),
+  // Plain functions, so the real ones
+  ...jest.requireActual('react-native-android-widget/lib/commonjs/widgets/FlexWidget'),
+  ...jest.requireActual('react-native-android-widget/lib/commonjs/widgets/TextWidget'),
+}));
+
 // Renders children with fixed insets (the real provider waits for native layout)
 jest.mock('react-native-safe-area-context', () =>
   require('react-native-safe-area-context/jest/mock').default,
