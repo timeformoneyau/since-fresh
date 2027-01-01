@@ -17,13 +17,14 @@ import { loadItems, saveItems } from './storage';
 import { deriveItem } from './derive';
 import { sortItems } from '../../utils/statusUtils';
 import { todayString } from '../../utils/dateUtils';
+import { format } from 'date-fns';
 import { rescheduleAllNotifications } from '../../notifications/scheduler';
 import { saveReminderTime } from '../../notifications/reminderTimeStore';
 import type { ReminderTime } from '../../notifications/reminderTime';
 import { enqueueUpsert, enqueueDelete, enqueueEntryUpsert, enqueueEntryDelete, parkedMessages } from '../sync/queue';
 import { syncInBackground } from '../sync/engine';
 import { withoutCompletion, copyForRestore } from './undo';
-import { isDateItem, isDueDate, dueDateAfterDone } from './due';
+import { isDateItem, isDueDate, dueDateAfterDone, nextDueOf } from './due';
 import {
   withHistory,
   hasEntryOn,
@@ -47,8 +48,8 @@ type ItemsListener = () => void;
 const listeners = new Set<ItemsListener>();
 
 /**
- * Subscribe to changes made by an undo (from a toast, possibly while the list
- * is already on screen). Returns an unsubscribe function.
+ * Subscribe to changes made by an undo or a reminder's Done (possibly while
+ * the list or the item is already on screen). Returns an unsubscribe function.
  */
 export function onItemsChanged(listener: ItemsListener): () => void {
   listeners.add(listener);
@@ -290,6 +291,37 @@ export async function markItemDone(
   const dated = isDateItem(existing);
   if (dated) updated = { ...updated, dueDate: dueDateAfterDone(existing, date) };
   return { item: await persist(items, updated, { entryChanged: entryId, fields: dated }), entryId };
+}
+
+export type ReminderDone =
+  | { outcome: 'done'; item: DerivedItem; entryId: string; previousLastDoneDate: string; previousDueDate: string | null }
+  | { outcome: 'already'; item: SinceItem }
+  | { outcome: 'changed'; item: SinceItem }
+  | { outcome: 'gone' };
+
+/**
+ * "Done" tapped on a reminder. A reminder can wait on the phone for days, so
+ * this records nothing unless the item is still due on the date the reminder
+ * was about (dueOn): it may have been done since, here or on another phone.
+ * That also means the same tap can never be recorded twice.
+ */
+export async function markDoneFromReminder(itemId: string, dueOn: string): Promise<ReminderDone> {
+  const existing = (await loadItems()).find((i) => i.id === itemId);
+  if (!existing) return { outcome: 'gone' };
+  if (hasEntryOn(existing, todayString())) return { outcome: 'already', item: existing };
+  const due = nextDueOf(existing);
+  if (!due || format(due, 'yyyy-MM-dd') !== dueOn) return { outcome: 'changed', item: existing };
+
+  const { item, entryId } = await markItemDone(itemId);
+  if (!entryId) return { outcome: 'already', item: existing };
+  notifyItemsChanged();
+  return {
+    outcome: 'done',
+    item,
+    entryId,
+    previousLastDoneDate: existing.lastDoneDate,
+    previousDueDate: existing.dueDate ?? null,
+  };
 }
 
 /** Add a past entry ("Did it on another day?"). Throws HistoryError for a future date. */

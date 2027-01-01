@@ -1,7 +1,7 @@
 import 'react-native-url-polyfill/auto';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet, Alert } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
@@ -15,9 +15,10 @@ import { InstrumentSans_700Bold } from '@expo-google-fonts/instrument-sans/700Bo
 import { getSupabase, isCloudSyncConfigured } from './src/lib/supabase';
 import { RootStackParamList } from './src/types';
 import { ToastProvider } from './src/components/Toast';
-import { setUpReminderChannel, rescheduleAllNotifications } from './src/notifications/scheduler';
+import { setUpReminderChannel, setUpReminderButtons, rescheduleAllNotifications } from './src/notifications/scheduler';
 import { clearStaleBackupFiles } from './src/domain/backup/files';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import ReminderResponses from './src/components/ReminderResponses';
 import { loadItems } from './src/domain/items/storage';
 import { reconcileDeviceOwnership, syncInBackground } from './src/domain/sync/engine';
 
@@ -138,6 +139,9 @@ function SinceApp() {
   const fontsReady = fontsLoaded || fontError !== null;
   const [loading, setLoading] = useState(isCloudSyncConfigured());
   const [reconciling, setReconciling] = useState(false);
+  // Startup has settled whose list this is and scheduled its reminders
+  const [started, setStarted] = useState(false);
+  const navigation = useNavigationContainerRef<RootStackParamList>();
   // The account the ownership rule last ran for. An email change verifies
   // with SIGNED_IN for the same account, which needs no reconcile.
   const reconciledUserId = useRef<string | null>(null);
@@ -162,12 +166,13 @@ function SinceApp() {
       // install still gets reminders. Permission isn't asked here: once,
       // when the first repeating item is saved (notifications/permission.ts).
       await setUpReminderChannel().catch(() => {});
+      await setUpReminderButtons().catch(() => {});
       // A backup file from a share the app closed during
       clearStaleBackupFiles();
       const items = await loadItems();
       await rescheduleAllNotifications(items);
       syncInBackground();
-    })();
+    })().finally(() => setStarted(true));
 
     if (!supabase) return; // Local-only build: no accounts at all.
 
@@ -221,8 +226,9 @@ function SinceApp() {
   return (
     <SafeAreaProvider>
       <ToastProvider>
-        <NavigationContainer>
+        <NavigationContainer ref={navigation}>
           <AppNavigator />
+          {started && <ReminderResponses navigation={navigation} />}
         </NavigationContainer>
       </ToastProvider>
     </SafeAreaProvider>
