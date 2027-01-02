@@ -29,8 +29,9 @@ name: Mark an item done
     visible:
       id: "item-Car service"
     timeout: 10000
-- assertVisible: "Last done .* days ago"
+# The ring: days since it was last done (366 across a leap day)
+- assertVisible: "36[56]"
 - tapOn:
     id: "item-Car service-done"
-- assertVisible: "Done today"
+- assertVisible: "Done today, next .*"
 - takeScreenshot: 03-mark-done
