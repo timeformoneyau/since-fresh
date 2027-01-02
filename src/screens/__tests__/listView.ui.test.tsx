@@ -15,6 +15,9 @@ const ago = (days: number) => ymd(subDays(new Date(), days));
 
 beforeEach(() => AsyncStorage.clear());
 
+/** What seed() shows under "Most urgent". */
+const URGENT = ['group-status-look', 'item-Rego', 'item-Gutters', 'group-status-good', 'item-Tyres'];
+
 /** Three items over two categories; Rego is the most urgent. */
 async function seed() {
   const add = (name: string, category: string, lastDoneDate: string) =>
@@ -36,17 +39,23 @@ async function openList() {
   await screen.findByTestId('item-Rego', {}, FIRST);
 }
 
-it('starts as "Most urgent": one list, no headings, as before', async () => {
+it('starts as "Most urgent": under how soon each thing is due, choices tucked away', async () => {
   await seed();
   await openList();
+  expect(screen.queryByTestId('main-view-urgent')).toBeNull();
+  fireEvent.press(screen.getByTestId('main-view-button'));
   expect(screen.getByTestId('main-view-urgent').props.accessibilityState).toEqual({ selected: true });
   expect(screen.queryByTestId('group-Auto')).toBeNull();
-  expect(order()).toEqual(['item-Rego', 'item-Gutters', 'item-Tyres']);
+  expect(order()).toEqual(URGENT);
+  // The button closes them again
+  fireEvent.press(screen.getByTestId('main-view-button'));
+  expect(screen.queryByTestId('main-view-urgent')).toBeNull();
 });
 
 it('"By category" groups under headings with counts, most urgent group first', async () => {
   await seed();
   await openList();
+  fireEvent.press(screen.getByTestId('main-view-button'));
   fireEvent.press(screen.getByTestId('main-view-category'));
 
   expect(await screen.findByTestId('group-Auto')).toBeTruthy();
@@ -57,12 +66,13 @@ it('"By category" groups under headings with counts, most urgent group first', a
   // and back
   fireEvent.press(screen.getByTestId('main-view-urgent'));
   await waitFor(() => expect(screen.queryByTestId('group-Auto')).toBeNull());
-  expect(order()).toEqual(['item-Rego', 'item-Gutters', 'item-Tyres']);
+  expect(order()).toEqual(URGENT);
 });
 
 it('remembers the choice on this phone', async () => {
   await seed();
   await openList();
+  fireEvent.press(screen.getByTestId('main-view-button'));
   fireEvent.press(screen.getByTestId('main-view-category'));
   await waitFor(async () =>
     expect(JSON.parse((await AsyncStorage.getItem(VIEW_KEY))!)).toMatchObject({ view: 'category' }),
@@ -71,6 +81,7 @@ it('remembers the choice on this phone', async () => {
 
   render(<App />);
   expect(await screen.findByTestId('group-Auto', {}, FIRST)).toBeTruthy();
+  fireEvent.press(screen.getByTestId('main-view-button'));
   expect(screen.getByTestId('main-view-category').props.accessibilityState).toEqual({ selected: true });
 });
 
@@ -82,7 +93,8 @@ it.each([
   await seed();
   if (raw !== null) await AsyncStorage.setItem(VIEW_KEY, raw);
   await openList();
-  await waitFor(() => expect(order()).toEqual(['item-Rego', 'item-Gutters', 'item-Tyres']));
+  await waitFor(() => expect(order()).toEqual(URGENT));
+  fireEvent.press(screen.getByTestId('main-view-button'));
   expect(screen.getByTestId('main-view-urgent').props.accessibilityState).toEqual({ selected: true });
 });
 
@@ -127,6 +139,7 @@ it('combines with the household filter', async () => {
   render(<App />);
   await screen.findByTestId('group-Auto', {}, FIRST);
 
+  fireEvent.press(screen.getByTestId('main-view-button'));
   fireEvent.press(screen.getByTestId('main-filter-household'));
   await waitFor(() => expect(order()).toEqual(['group-Household', 'item-Bins']));
   fireEvent.press(screen.getByTestId('main-filter-mine'));

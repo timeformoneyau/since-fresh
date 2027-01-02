@@ -1,11 +1,12 @@
 /**
- * How the main list is shown: "Most urgent" (one list, as always), "By
+ * How the main list is shown: "Most urgent" (under how soon it's due), "By
  * category" (the same order, under category headings) or, in a household,
  * "By person" (under who looks after each item). Pure, so it runs under
  * `npm test`; store.ts keeps the choice on this phone.
  */
 
-import type { SinceItem } from '../../types';
+import type { SinceItem, StatusLabel } from '../../types';
+import { statusGroup, type StatusGroupKey } from '../items/display.ts';
 import { isShared, lookedAfterBy, type HouseholdState } from '../household/rules.ts';
 
 export type ListView = 'urgent' | 'category' | 'person';
@@ -62,6 +63,24 @@ export function groupByCategory<T extends Pick<SinceItem, 'category'>>(sorted: T
     groups.get(title)!.push(item);
   }
   return [...groups].map(([title, items]) => ({ title, items }));
+}
+
+const STATUS_HEADINGS: { key: StatusGroupKey; title: string }[] = [
+  { key: 'look', title: 'Could use a look' },
+  { key: 'soon', title: 'Coming up' },
+  { key: 'good', title: 'All good' },
+  { key: 'record', title: 'Kept as a record' },
+];
+
+/**
+ * Group an already most-urgent-first list under how soon each thing is due.
+ * The groups follow the list's own order, so nothing is reordered; empty
+ * ones are left out.
+ */
+export function groupByStatus<T extends { status: { label: StatusLabel | null } }>(sorted: T[]): PersonGroup<T>[] {
+  return STATUS_HEADINGS
+    .map((h) => ({ ...h, items: sorted.filter((i) => statusGroup(i.status.label) === h.key) }))
+    .filter((g) => g.items.length > 0);
 }
 
 /**

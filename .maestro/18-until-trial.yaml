@@ -29,7 +29,7 @@ name: Until it's due - a trial in 3 months, no repeat, Done makes it a once-off 
     visible:
       id: "item-Audible trial"
     timeout: 10000
-- assertVisible: "Due in .* days"
+- assertVisible: "to go"
 # Not done yet: the item screen says so
 - tapOn:
     id: "item-Audible trial-history"

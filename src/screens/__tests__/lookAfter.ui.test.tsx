@@ -72,6 +72,7 @@ it('outside a household: no "By person" and no "Who looks after this?"', async (
   await AsyncStorage.setItem('@since_list_view_v1', JSON.stringify({ version: 1, view: 'person' }));
   render(<App />);
   await screen.findByTestId('item-Gutters', {}, FIRST);
+  fireEvent.press(screen.getByTestId('main-view-button'));
   expect(screen.queryByTestId('main-view-person')).toBeNull();
   expect(screen.getByTestId('main-view-urgent').props.accessibilityState).toEqual({ selected: true });
   fireEvent.press(screen.getByTestId('main-add-button'));
@@ -200,6 +201,7 @@ describe('By person', () => {
 
   it('groups You (with Just me items), each member, then Anyone, most urgent first inside each', async () => {
     await seed();
+    fireEvent.press(screen.getByTestId('main-view-button'));
     fireEvent.press(screen.getByTestId('main-view-person'));
     await screen.findByTestId('group-person-you');
     expect(order()).toEqual([
@@ -216,6 +218,7 @@ describe('By person', () => {
 
   it('combines with the Just me / Household filter; the summary still shows', async () => {
     await seed();
+    fireEvent.press(screen.getByTestId('main-view-button'));
     fireEvent.press(screen.getByTestId('main-view-person'));
     fireEvent.press(screen.getByTestId('main-filter-household'));
     await waitFor(() => expect(screen.queryByTestId('item-Dentist')).toBeNull());

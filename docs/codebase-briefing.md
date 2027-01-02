@@ -134,10 +134,13 @@ This wording is central to the product's voice.
 | `Long overdue` | beyond −45 | dark red |
 | `null` → shown as **"Once off"** | item has no repeat interval | muted |
 
-- Secondary line per card: "Next in N days" / "Tomorrow" / "Due today" / "Overdue by N days".
-- Each card also shows "Done today" / "Last done yesterday" / "Last done N days ago".
-- Date items: the card shows "Due 5 Dec 2026" with "Due in 40 days" / "Due tomorrow" / "Due today"
-  / "Overdue by N days". A date item's status counts against its due date; its bar runs from
+- List row (`ItemCard`): the days since it was last done sit in a ring (`DaysRing`) that fills
+  through the interval in the status colour; beside it the status in words, then "in 9 days" /
+  "tomorrow" / "due today" / "due 17 Nov" (overdue). Just done: "Done today, next in 30 days".
+  A once-off record has an empty ring and its date. `DaysRing` is plain views, not SVG, so it
+  can go out as an update.
+- The item screen still says "Next in N days" / "Overdue by N days" (`secondaryLine`).
+- Date items: the ring counts days "to go" (or "over") and the row shows "due 5 Dec 2026". A date item's status counts against its due date; its bar runs from
   the day it was added (or last done) to the due date. A past due date is allowed (overdue).
 - List is sorted most-urgent-first (`sortItems`): overdue groups first (most overdue first),
   then upcoming (nearest first), non-repeating last.
@@ -153,22 +156,23 @@ offers a backup file: export a JSON file through the share sheet, or restore one
 what's missing (`domain/backup/backup.ts`). Sign-in is by emailed code only,
 no passwords (`domain/auth/codes.ts`); the same code creates an account for a new address.
 
-- **Main** (`MainListScreen`) — one `FlatList`, sorted most-urgent-first (`sortItems`). A
-  **View** row under the summary card switches between **Most urgent** (the default: one
-  list), **By category** (the same order under category headings with a count; groups come
+- **Main** (`MainListScreen`) — one `FlatList`, sorted most-urgent-first (`sortItems`). The
+  line under the header ("Most urgent", plus the filter in a household) opens the **View**
+  choices: **Most urgent** (the default: under Could use a look, Coming up, All good and Kept
+  as a record), **By category** (the same order under category headings with a count; groups come
   in the order of their most urgent item; any category, including old "Food" items, gets its
   own heading, and an empty one shows as "No category") and, only in a household, **By
   person** (headings You — what you look after plus your Just me items — then each other
   member by name, then Anyone; most urgent first inside each; a saved By person shows as
   Most urgent outside a household). The choice is remembered on the phone
   (`domain/listView/`); a missing or unreadable value means Most urgent. Each
-  `ItemCard` has a "Done" button (marks done today), Edit and Delete buttons, a progress bar
-  through the interval, a Household tag on shared items, and a second small tag naming who
+  `ItemCard` has a tick button (marks done today), Edit and Delete buttons (swipe), a ring with the
+  days since, "Household" on shared items, and beside it who
   looks after it ("You" or their name) when someone is chosen. In a household, an
-  All / Just me / Household filter sits below the View row and combines with either view. Done and Delete each show a toast with **Undo**
+  Everything / Just me / Household filter sits below the View choices and combines with either view. Done and Delete each show a toast with **Undo**
   (`undoMarkDone` / `restoreDeletedItem` in `service.ts`; a restored item takes a new id
-  because the old one is tombstoned in the cloud). A one-line `SystemStatus` summary sits under the header
-  ("All good. Nothing needs attention." / "A few things might need attention." …). Header has
+  because the old one is tombstoned in the cloud). A one-line `SystemStatus` summary sits in the header
+  ("All good. Nothing needs attention." / "Three things could use a look." …). Header has
   the Account button and **＋** (add). Empty state shows "Add something" and a list of
   **starters** (smoke alarm battery, dentist, car service, car rego, air-con filter, gutters,
   pest inspection, eye test) from `suggestions.ts`: a tap opens Add filled in with the name,

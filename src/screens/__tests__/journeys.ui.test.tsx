@@ -95,7 +95,7 @@ it('deletes an item from the list (swipe action), then Undo brings it back with 
   await waitFor(() => expect(screen.queryByTestId('item-Passport')).toBeNull());
 
   fireEvent.press(screen.getByTestId('toast-action'));
-  expect(await screen.findByTestId('item-Passport')).toHaveTextContent(/days ago/);
+  expect(await screen.findByTestId('item-Passport-ring')).toHaveTextContent(/^\d+days$/);
 });
 
 it('deletes an item from the Edit screen, then Undo brings it back', async () => {
@@ -119,7 +119,7 @@ it('marks done from the list, then Undo puts the previous date back', async () =
   expect(screen.getByText('Gym bag marked as done')).toBeTruthy();
 
   fireEvent.press(screen.getByTestId('toast-action'));
-  await waitFor(() => expect(screen.getByTestId('item-Gym bag')).toHaveTextContent(/days ago/));
+  await waitFor(() => expect(screen.getByTestId('item-Gym bag-ring')).toHaveTextContent(/^\d+days$/));
 });
 
 it('Item screen: Done today, Undo from the toast, and later remove the entry from its edit screen', async () => {
@@ -332,31 +332,33 @@ it('Category chips: Finance is offered, Food is not, and the chosen one is selec
   expect(screen.getByTestId('add-category-Other').props.accessibilityState).toEqual({ selected: false });
 });
 
-it('List card: a repeating item has a status chip, a progress bar and a Done pill', async () => {
+it('List card: a repeating item has the days since in a ring, its status and due date, and a Done button', async () => {
   await createItem({ name: 'Bins', category: 'Household', lastDoneDate: '2020-01-01', repeatValue: 1, repeatUnit: 'weeks' });
   render(<App />);
   const card = await screen.findByTestId('item-Bins');
   expect(card).toHaveTextContent(/Long overdue/);
-  expect(card).toHaveTextContent(/Overdue by \d+ days/);
+  expect(card).toHaveTextContent(/due 8 Jan/);
+  expect(screen.getByTestId('item-Bins-ring')).toHaveTextContent(/^\d+days$/);
   expect(screen.getByTestId('item-Bins-done')).toBeTruthy();
   expect(screen.getByTestId('item-Bins-bar')).toBeTruthy();
 });
 
-it('List card: a once-off item shows "Once off", no Done pill and no bar', async () => {
+it('List card: a once-off item shows "Once off", no Done button and an empty ring', async () => {
   await createItem({ name: 'Passport photo', category: 'Admin', lastDoneDate: '2026-01-01', repeatValue: null, repeatUnit: null });
   render(<App />);
   const card = await screen.findByTestId('item-Passport photo');
   expect(card).toHaveTextContent(/Once off/);
-  expect(card).toHaveTextContent(/Kept as a record/);
+  expect(card).toHaveTextContent(/1 Jan 2026/);
+  expect(screen.getByText('Kept as a record')).toBeTruthy();
   expect(screen.queryByTestId('item-Passport photo-done')).toBeNull();
   expect(screen.queryByTestId('item-Passport photo-bar')).toBeNull();
 });
 
-it('Summary card counts what could use a look, and drops the line when all is good', async () => {
+it('The header says how many things could use a look, and when all is good', async () => {
   await createItem({ name: 'Gutters', category: 'Household', lastDoneDate: '2020-01-01', repeatValue: 1, repeatUnit: 'years' });
   await createItem({ name: 'Boiler', category: 'Household', lastDoneDate: '2020-01-01', repeatValue: 1, repeatUnit: 'years' });
   render(<App />);
-  expect(await screen.findByTestId('summary-card')).toHaveTextContent(/2 could use a look/);
+  expect(await screen.findByTestId('summary-card')).toHaveTextContent(/Two things could use a look/);
 
   fireEvent.press(screen.getByTestId('item-Gutters-done'));
   fireEvent.press(await screen.findByTestId('item-Boiler-done'));

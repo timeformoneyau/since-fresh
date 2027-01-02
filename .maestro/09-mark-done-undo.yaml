@@ -34,4 +34,5 @@ name: Mark done, then Undo puts the previous date back
 - takeScreenshot: 09-done-toast
 - tapOn:
     id: "toast-action"
-- assertVisible: "Last done .* days ago"
+# The ring: days since it was last done (366 across a leap day)
+- assertVisible: "36[56]"

@@ -5,6 +5,8 @@
 
 import type { ItemStatus, StatusLabel } from '../../types';
 
+export type StatusGroupKey = 'look' | 'soon' | 'good' | 'record';
+
 /** Label shown for an item with no repeat (previously "Tracked only"). */
 export const ONCE_OFF = 'Once off';
 
@@ -31,25 +33,42 @@ const NEEDS_A_LOOK: ReadonlySet<StatusLabel> = new Set([
 ]);
 const COMING_UP: ReadonlySet<StatusLabel> = new Set(['Coming up', 'About now']);
 
-/**
- * Second line of the summary card, e.g. "2 could use a look · 2 coming up".
- * null when nothing needs a look or is coming up.
- */
-export function summaryCounts(labels: Array<StatusLabel | null>): string | null {
-  const look = labels.filter((l) => l !== null && NEEDS_A_LOOK.has(l)).length;
-  const soon = labels.filter((l) => l !== null && COMING_UP.has(l)).length;
-  const parts = [
-    look > 0 ? `${look} could use a look` : null,
-    soon > 0 ? `${soon} coming up` : null,
-  ].filter((p): p is string => p !== null);
-  return parts.length > 0 ? parts.join(' · ') : null;
+/** Which part of the "Most urgent" list a status belongs to. */
+export function statusGroup(label: StatusLabel | null): StatusGroupKey {
+  if (label === null) return 'record';
+  if (NEEDS_A_LOOK.has(label)) return 'look';
+  return COMING_UP.has(label) ? 'soon' : 'good';
 }
 
-/** "Done today", "Last done yesterday", "Last done 38 days ago". */
-export function lastDoneText(daysSince: number): string {
-  if (daysSince <= 0) return 'Done today';
-  if (daysSince === 1) return 'Last done yesterday';
-  return `Last done ${daysSince} days ago`;
+const NUMBERS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+const things = (n: number) => `${NUMBERS[n - 1] ?? n} ${n === 1 ? 'thing' : 'things'}`;
+
+/** The sentence in the list's header, e.g. "Three things could use a look." */
+export function summarySentence(labels: Array<StatusLabel | null>): string {
+  const count = (key: StatusGroupKey) => labels.filter((l) => statusGroup(l) === key).length;
+  const look = count('look');
+  if (look > 0) return `${things(look)} could use a look.`;
+  const soon = count('soon');
+  if (soon > 0) return `${things(soon)} coming up.`;
+  return 'All good. Nothing needs attention.';
+}
+
+const dayWord = (n: number) => (n === 1 ? 'day' : 'days');
+
+/**
+ * What goes in an item's ring: the days since it was last done or, for
+ * something tracked until a date, the days to go (or past it).
+ */
+export function ringText(daysSince: number, dueIn: number | null): { value: string; unit: string; label: string } {
+  if (dueIn === null) {
+    if (daysSince <= 0) return { value: 'Today', unit: '', label: 'Done today' };
+    return { value: `${daysSince}`, unit: dayWord(daysSince), label: `${daysSince} ${dayWord(daysSince)} since last done` };
+  }
+  if (dueIn === 0) return { value: 'Today', unit: '', label: 'Due today' };
+  const n = Math.abs(dueIn);
+  return dueIn > 0
+    ? { value: `${n}`, unit: 'to go', label: `${n} ${dayWord(n)} to go` }
+    : { value: `${n}`, unit: 'over', label: `${n} ${dayWord(n)} past the due date` };
 }
 
 type Unit = 'days' | 'weeks' | 'months' | 'years';

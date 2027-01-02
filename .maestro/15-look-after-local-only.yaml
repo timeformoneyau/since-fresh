@@ -10,6 +10,8 @@ name: Who looks after this - not offered without a household (local-only build)
     file: subflows/add-first-item.yaml
     env:
       NAME: "Passport"
+- tapOn:
+    id: "main-view-button"
 - assertVisible:
     id: "main-view-urgent"
 - assertVisible:
