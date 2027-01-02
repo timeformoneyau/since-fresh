@@ -175,15 +175,16 @@ describe('the home card and the item screen', () => {
   it('the card shows the due date and how far off it is; the bar starts empty', async () => {
     await createItem({ name: 'Car rego', category: 'Auto', lastDoneDate: todayString(), repeatValue: 1, repeatUnit: 'years', dueDate: dueIn(40) });
     render(<App />);
-    expect(await screen.findByTestId('item-Car rego-meta')).toHaveTextContent(`Due ${shown(dueIn(40))}`);
-    expect(screen.getByText('Due in 40 days')).toBeTruthy();
+    expect(await screen.findByTestId('item-Car rego-meta')).toHaveTextContent(`due ${shown(dueIn(40))}`);
+    expect(screen.getByTestId('item-Car rego-ring')).toHaveTextContent('40to go');
     expect(screen.getByTestId('item-Car rego-done')).toBeTruthy();
   });
 
   it('an overdue date item says so', async () => {
     await createItem({ name: 'Licence', category: 'Admin', lastDoneDate: todayString(), repeatValue: null, repeatUnit: null, dueDate: dueIn(-6) });
     render(<App />);
-    expect(await screen.findByText('Overdue by 6 days')).toBeTruthy();
+    expect(await screen.findByTestId('item-Licence-ring')).toHaveTextContent('6over');
+    expect(screen.getByText("It's been a while")).toBeTruthy();
   });
 
   it('the item screen: Not yet, an empty history, and Next due from the due date', async () => {

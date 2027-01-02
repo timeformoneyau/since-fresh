@@ -6,6 +6,8 @@ name: View - switch the list to By category, see a heading, switch back
     file: subflows/add-first-item.yaml
     env:
       NAME: "Passport"
+- tapOn:
+    id: "main-view-button"
 - assertVisible:
     id: "main-view-urgent"
 - tapOn:

@@ -37,6 +37,7 @@ import { useSyncOnResume } from '../components/useSyncOnResume';
 import {
   groupByCategory,
   groupByPerson,
+  groupByStatus,
   listViewsFor,
   effectiveListView,
   DEFAULT_LIST_VIEW,
@@ -54,22 +55,29 @@ import { colours, palette, fonts, type, radius, space, TAP } from '../theme/toke
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'Main'>;
 
-/** A row of the list: an item, or (By category, By person) a group heading. */
+/** A row of the list: a group heading, or an item in the group. */
 type Row =
-  | { kind: 'item'; item: DerivedItem }
+  | { kind: 'item'; item: DerivedItem; first: boolean; last: boolean }
   | { kind: 'heading'; key: string; title: string; count: number };
 
 function toRows(sorted: DerivedItem[], view: ListView, household: HouseholdState): Row[] {
-  if (view === 'urgent') return sorted.map((item) => ({ kind: 'item', item }));
-  const groups = view === 'person'
+  const groups = view === 'urgent'
+    ? groupByStatus(sorted).map((g) => ({ ...g, key: `status-${g.key}` }))
+    : view === 'person'
     // Person headings get their own keys: a member could be called "Household"
     ? groupByPerson(sorted, household).map((g) => ({ ...g, key: `person-${g.key}` }))
     : groupByCategory(sorted).map((g) => ({ ...g, key: g.title }));
   return groups.flatMap((g): Row[] => [
     { kind: 'heading', key: g.key, title: g.title, count: g.items.length },
-    ...g.items.map((item): Row => ({ kind: 'item', item })),
+    ...g.items.map((item, i): Row => ({ kind: 'item', item, first: i === 0, last: i === g.items.length - 1 })),
   ]);
 }
+
+const FILTERS: { key: ListFilter; label: string }[] = [
+  { key: 'all', label: 'Everything' },
+  { key: 'mine', label: 'Just me' },
+  { key: 'household', label: 'Household' },
+];
 
 /** Offer the common jobs under the list until it has this many things. */
 const SETUP_OFFER_BELOW = 10;
@@ -81,6 +89,7 @@ export default function MainListScreen() {
   const [filter, setFilter] = useState<ListFilter>('all');
   // Remembered on this phone; "Most urgent" until read, or if unreadable
   const [view, setView] = useState<ListView>(DEFAULT_LIST_VIEW);
+  const [choosingView, setChoosingView] = useState(false);
   const household = useHousehold();
   const showToast = useToast();
   // The filter only exists while in a household
@@ -88,6 +97,12 @@ export default function MainListScreen() {
   // "By person" only in a household; a saved one shows as Most urgent otherwise
   const inHousehold = household.household !== null;
   const shownView = effectiveListView(view, inHousehold);
+
+  // What the list shows now, in words; the choices open under it
+  const viewText = [
+    listViewsFor(inHousehold).find((v) => v.key === shownView)?.label,
+    ...(inHousehold ? [FILTERS.find((f) => f.key === filter)?.label] : []),
+  ].join(' · ');
 
   const refresh = useCallback(async () => {
     setItems(await getDerivedItems());
@@ -210,7 +225,9 @@ export default function MainListScreen() {
           </TouchableOpacity>
         </View>
       </View>
-      <Text style={styles.tagline}>Know how long it's been.</Text>
+      {shown.length > 0
+        ? <SystemStatus items={shown} />
+        : <Text style={styles.tagline}>Know how long it's been.</Text>}
     </View>
   );
 
@@ -276,27 +293,37 @@ export default function MainListScreen() {
         ListHeaderComponent={
           <>
             {header}
-            <View style={styles.summaryOverlap}>
-              <SystemStatus items={shown} />
-            </View>
             <RemindersOffNotice hasRepeating={items.some((i) => i.status.nextDueDate !== null)} />
-            <View style={[styles.filterRow, styles.wrap]} accessibilityRole="tablist" accessibilityLabel="View">
-              {listViewsFor(inHousehold).map((v) => (
-                <TouchableOpacity
-                  key={v.key}
-                  style={[styles.filterChip, shownView === v.key && styles.filterChipOn]}
-                  onPress={() => chooseView(v.key)}
-                  testID={`main-view-${v.key}`}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: shownView === v.key }}
-                >
-                  <Text style={[styles.filterText, shownView === v.key && styles.filterTextOn]}>{v.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            {household.household && (
+            <TouchableOpacity
+              style={styles.viewBtn}
+              onPress={() => setChoosingView((open) => !open)}
+              testID="main-view-button"
+              accessibilityRole="button"
+              accessibilityLabel={`Showing ${viewText}. Change`}
+              accessibilityState={{ expanded: choosingView }}
+            >
+              <Text style={styles.viewBtnText}>{viewText}</Text>
+              <MaterialCommunityIcons name={choosingView ? 'chevron-up' : 'chevron-down'} size={18} color={palette.navy} />
+            </TouchableOpacity>
+            {choosingView && (
+              <View style={[styles.filterRow, styles.wrap]} accessibilityRole="tablist" accessibilityLabel="View">
+                {listViewsFor(inHousehold).map((v) => (
+                  <TouchableOpacity
+                    key={v.key}
+                    style={[styles.filterChip, shownView === v.key && styles.filterChipOn]}
+                    onPress={() => chooseView(v.key)}
+                    testID={`main-view-${v.key}`}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: shownView === v.key }}
+                  >
+                    <Text style={[styles.filterText, shownView === v.key && styles.filterTextOn]}>{v.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+            {choosingView && inHousehold && (
               <View style={styles.filterRow} accessibilityRole="tablist">
-                {(['all', 'mine', 'household'] as const).map((f) => (
+                {FILTERS.map(({ key: f, label }) => (
                   <TouchableOpacity
                     key={f}
                     style={[styles.filterChip, filter === f && styles.filterChipOn]}
@@ -306,7 +333,7 @@ export default function MainListScreen() {
                     accessibilityState={{ selected: filter === f }}
                   >
                     <Text style={[styles.filterText, filter === f && styles.filterTextOn]}>
-                      {f === 'all' ? 'All' : f === 'mine' ? 'Just me' : 'Household'}
+                      {label}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -333,6 +360,8 @@ export default function MainListScreen() {
             onPress={handleOpenDetail}
             snoozedUntil={row.item.snoozedUntil}
             lookedAfter={lookedAfterName(row.item, household)}
+            first={row.first}
+            last={row.last}
           />
         )}
         ListFooterComponent={
@@ -374,6 +403,14 @@ const styles = StyleSheet.create({
     marginBottom: space.cardGap,
   },
   wrap: { flexWrap: 'wrap' },
+  viewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: TAP,
+    marginHorizontal: space.screen + 4,
+  },
+  viewBtnText: { fontFamily: fonts.semibold, fontSize: 14, color: palette.navy },
   filterChip: {
     minHeight: 36,
     paddingHorizontal: 14,
@@ -389,17 +426,11 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     gap: 8,
     marginHorizontal: space.screen + 4,
-    marginTop: 8,
+    marginTop: 14,
     marginBottom: 8,
   },
-  groupTitle: {
-    fontSize: 12,
-    fontFamily: fonts.semibold,
-    color: palette.muted,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
-  groupCount: { fontSize: 12, fontFamily: fonts.regular, color: palette.muted },
+  groupTitle: { fontFamily: fonts.serif, fontSize: 23, color: palette.ink },
+  groupCount: { fontSize: 13.5, fontFamily: fonts.regular, color: palette.muted },
   safe: {
     flex: 1,
     backgroundColor: colours.background,
@@ -409,7 +440,8 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: palette.navy,
     paddingHorizontal: space.screen + 4,
-    paddingBottom: 76,
+    paddingBottom: 24,
+    marginBottom: 8,
     borderBottomLeftRadius: radius.header,
     borderBottomRightRadius: radius.header,
   },
@@ -456,9 +488,6 @@ const styles = StyleSheet.create({
     borderColor: palette.ringPale,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  summaryOverlap: {
-    marginTop: -44,
   },
 
   list: {

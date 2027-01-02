@@ -57,6 +57,7 @@ it('without a household, there is no filter, no tag and no "Who is this for?"', 
   await createItem({ name: 'Gutters', category: 'Household', lastDoneDate: '2026-05-01', repeatValue: 6, repeatUnit: 'months' });
   render(<App />);
   await screen.findByTestId('item-Gutters', {}, LIST_LOADS);
+  fireEvent.press(screen.getByTestId('main-view-button'));
   expect(screen.queryByTestId('main-filter-all')).toBeNull();
   fireEvent.press(screen.getByTestId('main-add-button'));
   await screen.findByTestId('add-name-input');
@@ -81,6 +82,7 @@ it('adding an item for the household shares it, and the list tags and filters it
   expect(screen.getByTestId('item-Bins-household-tag')).toBeTruthy();
   expect(screen.queryByTestId('item-Gutters-household-tag')).toBeNull();
 
+  fireEvent.press(screen.getByTestId('main-view-button'));
   fireEvent.press(screen.getByTestId('main-filter-household'));
   await waitFor(() => expect(screen.queryByTestId('item-Gutters')).toBeNull());
   expect(screen.getByTestId('item-Bins')).toBeTruthy();

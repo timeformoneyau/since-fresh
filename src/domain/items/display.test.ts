@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {
   chipLabel,
   intervalProgress,
-  summaryCounts,
-  lastDoneText,
+  summarySentence,
+  ringText,
   intervalText,
   repeatText,
   daysAgoText,
@@ -45,27 +45,33 @@ describe('intervalProgress', () => {
   });
 });
 
-describe('summaryCounts', () => {
-  test('counts items that could use a look and ones coming up', () => {
+describe('summarySentence', () => {
+  test('things that could use a look come first', () => {
     assert.equal(
-      summaryCounts(['Long overdue', "It's been a while", 'Coming up', 'About now', 'All good', null]),
-      '2 could use a look · 2 coming up',
+      summarySentence(['Long overdue', "It's been a while", 'Coming up', 'About now', 'All good', null]),
+      'Two things could use a look.',
     );
+    assert.equal(summarySentence(['Getting overdue', 'All good']), 'One thing could use a look.');
   });
-  test('only the parts that apply', () => {
-    assert.equal(summaryCounts(['Getting overdue', 'All good']), '1 could use a look');
-    assert.equal(summaryCounts(['Coming up']), '1 coming up');
+  test('then what is coming up, then all good', () => {
+    assert.equal(summarySentence(['Coming up', 'About now']), 'Two things coming up.');
+    assert.equal(summarySentence(['All good', null]), 'All good. Nothing needs attention.');
   });
-  test('omitted when everything is all good or once off', () => {
-    assert.equal(summaryCounts(['All good', null]), null);
+  test('ten or more in figures', () => {
+    assert.equal(summarySentence(Array(12).fill('Long overdue')), '12 things could use a look.');
   });
 });
 
-describe('lastDoneText', () => {
-  test('today, yesterday and days ago', () => {
-    assert.equal(lastDoneText(0), 'Done today');
-    assert.equal(lastDoneText(1), 'Last done yesterday');
-    assert.equal(lastDoneText(38), 'Last done 38 days ago');
+describe('ringText', () => {
+  test('days since it was last done', () => {
+    assert.deepEqual(ringText(38, null), { value: '38', unit: 'days', label: '38 days since last done' });
+    assert.deepEqual(ringText(1, null), { value: '1', unit: 'day', label: '1 day since last done' });
+    assert.deepEqual(ringText(0, null), { value: 'Today', unit: '', label: 'Done today' });
+  });
+  test('tracked until a date: days to go, or past it', () => {
+    assert.deepEqual(ringText(3, 9), { value: '9', unit: 'to go', label: '9 days to go' });
+    assert.deepEqual(ringText(3, 0), { value: 'Today', unit: '', label: 'Due today' });
+    assert.deepEqual(ringText(3, -1), { value: '1', unit: 'over', label: '1 day past the due date' });
   });
 });
 

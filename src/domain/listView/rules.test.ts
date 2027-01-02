@@ -6,8 +6,10 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import type { StatusLabel } from '../../types';
 import {
   groupByCategory,
+  groupByStatus,
   NO_CATEGORY,
   groupByPerson,
   listViewsFor,
@@ -147,5 +149,23 @@ describe('the By person choice', () => {
     assert.equal(effectiveListView('person', true), 'person');
     assert.equal(effectiveListView('person', false), 'urgent');
     assert.equal(effectiveListView('category', false), 'category');
+  });
+});
+
+describe('groupByStatus', () => {
+  const row = (name: string, label: StatusLabel | null) => ({ name, status: { label } });
+  test('every status has a place, in the list\'s own order, and nothing is dropped', () => {
+    const sorted = [
+      row('a', 'Long overdue'), row('b', 'Getting overdue'), row('c', "It's been a while"),
+      row('d', 'About now'), row('e', 'Coming up'), row('f', 'All good'), row('g', null),
+    ];
+    const groups = groupByStatus(sorted);
+    assert.deepEqual(groups.map((g) => [g.title, g.items.length]), [
+      ['Could use a look', 3], ['Coming up', 2], ['All good', 1], ['Kept as a record', 1],
+    ]);
+    assert.deepEqual(groups.flatMap((g) => g.items), sorted);
+  });
+  test('empty groups are left out', () => {
+    assert.deepEqual(groupByStatus([row('f', 'All good')]).map((g) => g.key), ['good']);
   });
 });
