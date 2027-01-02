@@ -25,6 +25,7 @@ import { isCloudSyncConfigured } from '../lib/supabase';
 import { todayString } from '../utils/dateUtils';
 import { useToast } from '../components/Toast';
 import HouseholdSection from '../components/HouseholdSection';
+import WidgetSection from '../components/WidgetSection';
 import ReminderTimeSection from '../components/ReminderTimeSection';
 import { colours, fonts } from '../theme/tokens';
 
@@ -263,6 +264,7 @@ export default function AccountScreen() {
         </View>
         )}
         <ReminderTimeSection />
+      <WidgetSection />
         <BackupFileSection />
       </ScrollView>
     );
@@ -300,6 +302,7 @@ export default function AccountScreen() {
       <HouseholdSection />
 
       <ReminderTimeSection />
+      <WidgetSection />
       <BackupFileSection />
 
       <View style={styles.section}>

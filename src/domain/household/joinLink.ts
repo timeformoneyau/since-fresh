@@ -19,7 +19,7 @@ export function joinMessage(code: string): string {
 
 /** The code in a since://join link, or null for any other link. */
 export function codeFromLink(url: string | null): string | null {
-  if (!url || !/^since:\/\/\/?join\b/i.test(url)) return null;
+  if (!url || !/^since(?:-preview)?:\/\/\/?join\b/i.test(url)) return null;
   return codeIn(url);
 }
 

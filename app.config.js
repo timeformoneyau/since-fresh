@@ -27,6 +27,8 @@ module.exports = ({ config }) => {
     return {
       ...config,
       name: 'Since (preview)',
+      // Its own links, so the widget opens the app it belongs to
+      scheme: 'since-preview',
       android: { ...config.android, package: 'com.since.app.preview' },
       ios: { ...config.ios, bundleIdentifier: 'com.since.app.preview' },
     };

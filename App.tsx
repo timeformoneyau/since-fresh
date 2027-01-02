@@ -16,9 +16,10 @@ import { getSupabase, isCloudSyncConfigured } from './src/lib/supabase';
 import { RootStackParamList } from './src/types';
 import { ToastProvider } from './src/components/Toast';
 import { setUpReminderChannel, setUpReminderButtons, rescheduleAllNotifications } from './src/notifications/scheduler';
+import { scheduleBackgroundWork } from './src/background';
 import { clearStaleBackupFiles } from './src/domain/backup/files';
 import ErrorBoundary from './src/components/ErrorBoundary';
-import JoinLinks from './src/components/JoinLinks';
+import Links from './src/components/Links';
 import ReminderResponses from './src/components/ReminderResponses';
 import { loadItems } from './src/domain/items/storage';
 import { reconcileDeviceOwnership, syncInBackground } from './src/domain/sync/engine';
@@ -179,6 +180,7 @@ function SinceApp() {
       const items = await loadItems();
       await rescheduleAllNotifications(items);
       syncInBackground();
+      await scheduleBackgroundWork().catch(() => {});
     })().finally(() => setStarted(true));
 
     if (!supabase) return; // Local-only build: no accounts at all.
@@ -236,7 +238,7 @@ function SinceApp() {
         <NavigationContainer ref={navigation}>
           <AppNavigator />
           {started && <ReminderResponses navigation={navigation} />}
-          {started && <JoinLinks navigation={navigation} />}
+          {started && <Links navigation={navigation} />}
         </NavigationContainer>
       </ToastProvider>
     </SafeAreaProvider>

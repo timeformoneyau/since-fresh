@@ -1,12 +1,13 @@
 import React from 'react';
-import { Linking } from 'react-native';
+import { Linking, Text } from 'react-native';
 import { act, render, screen, waitFor, fireEvent } from '@testing-library/react-native';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import JoinLinks, { resetJoinLinks } from '../JoinLinks';
+import Links, { resetLinks } from '../Links';
 import { ToastProvider } from '../Toast';
+import { itemLink } from '../../domain/links';
 import HouseholdSetupScreen from '../../screens/HouseholdSetupScreen';
 import { joinLink, joinMessage } from '../../domain/household/joinLink';
 import { getSignedInUser } from '../../domain/auth/service';
@@ -17,6 +18,7 @@ jest.mock('../../domain/auth/service', () => ({ getSignedInUser: jest.fn() }));
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Blank = () => null;
+const Item = ({ route }: { route: { params: { itemId: string } } }) => <Text testID="opened">{route.params.itemId}</Text>;
 const signedIn = getSignedInUser as jest.Mock;
 // The navigation container listens for links too
 const listeners: Array<(e: { url: string }) => void> = [];
@@ -32,9 +34,10 @@ function Harness() {
             <Stack.Screen name="Main" component={Blank} />
             <Stack.Screen name="SignIn" component={Blank} options={{ title: 'Sign in here' }} />
             <Stack.Screen name="Account" component={Blank} />
+            <Stack.Screen name="Detail" component={Item as never} />
             <Stack.Screen name="HouseholdSetup" component={HouseholdSetupScreen} />
           </Stack.Navigator>
-          <JoinLinks navigation={navigation} />
+          <Links navigation={navigation} />
         </NavigationContainer>
       </ToastProvider>
     </SafeAreaProvider>
@@ -43,7 +46,7 @@ function Harness() {
 
 beforeEach(async () => {
   await AsyncStorage.clear();
-  resetJoinLinks();
+  resetLinks();
   listeners.length = 0;
   signedIn.mockResolvedValue({ email: 'a@example.com' });
   jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
@@ -92,4 +95,10 @@ it('other links do nothing, and the whole message can be pasted into the box', a
   const box = await screen.findByTestId('household-first-input');
   fireEvent.changeText(box, joinMessage('WXYZ-2345'));
   expect(screen.getByTestId('household-first-input').props.value).toBe('WXYZ-2345');
+});
+
+it('an item link, from the widget, opens that item', async () => {
+  (Linking.getInitialURL as jest.Mock).mockResolvedValue(itemLink('rego & co'));
+  render(<Harness />);
+  expect(await screen.findByTestId('opened')).toHaveTextContent('rego & co');
 });

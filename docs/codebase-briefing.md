@@ -440,6 +440,19 @@ scheduling and sync in step.
   005 on 23 Oct 2026; 006 (Play hardening) is run by hand, in order, after 005).
   Sign-in, sync, the backup file and households pass automated tests but haven't been
   exercised on a real phone or with two real accounts yet.
+- **The 2027 additions, and where they live.** Reminder buttons (`notifications/actions.ts`,
+  `components/ReminderResponses.tsx`); home setup (`domain/setup/jobs.ts`, `createItems` in the
+  service); choosing the first reminder (`domain/notice/`); month ahead and its optional monthly
+  summary (`notifications/monthAhead.ts`); suggesting a repeat that fits the history
+  (`domain/interval/`); invite links (`domain/household/joinLink.ts`, `components/Links.tsx`); one
+  line, typed or spoken with the keyboard's microphone (`domain/quick/parse.ts`, read on the phone
+  by chrono-node). Notices, the summary switch and turned-down suggestions stay on one phone.
+- **Home-screen widget** (`src/widget/`, Android only, `react-native-android-widget`). Redrawn
+  whenever reminders are re-planned, plus hourly by Android. Its rows open items through
+  `since://item?id=…` (`domain/links.ts`); the preview app uses `since-preview://` so the two apps
+  on one phone don't open each other.
+- **Background work** (`src/background.ts`, expo-background-task): about every three hours, when
+  Android allows, sync and redraw the widget. Nothing runs when signed out.
 - **No iOS path exercised** (package/bundle id `com.since.app`; EAS project `since-fresh`, 3c35d81c).
 - **Suggestions are English keyword-only**, 14 hardcoded rules (8 of them are also the
   empty-list starters). Gaps are neutral memory aids, not advice.
@@ -451,7 +464,8 @@ scheduling and sync in step.
 - **No dark mode.**
 - **Not built yet, by design:** notifications about other members' actions, live updates,
   iOS / Sign in with Apple, more than one household per person, purging long-deleted rows,
-  server push (so a phone hears about who looks after what only when it syncs).
+  server push (so a phone hears about who looks after what only when it syncs, which the
+  background work makes a matter of hours rather than the next time the app is opened).
 - **Tests** (all in CI, see `TESTING.md`): `npx tsc --noEmit`; `npm test` (Node's test runner,
   `src/**/*.test.ts`: sync, entries, ownership, migrations, backup, household rules, history,
   display, undo, auth); `npm run test:ui` (Jest + jest-expo, `*.ui.test.tsx`); database tests

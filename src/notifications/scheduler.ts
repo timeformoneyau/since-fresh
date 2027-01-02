@@ -19,6 +19,7 @@ import { withNotice } from '../domain/notice/rules';
 import { loadReminderTime } from './reminderTimeStore';
 import { loadMonthAhead } from './monthAheadStore';
 import { readPermission, type PermissionState } from './permission';
+import { refreshWidget } from '../widget/update';
 import { REMINDER_CATEGORIES } from './actions';
 
 /**
@@ -49,14 +50,17 @@ export async function rescheduleAllNotifications(items: SinceItem[]): Promise<vo
     me: state.userId,
     monthAhead: await loadMonthAhead(),
   });
+  // The widget shows the same list, and changes at the same moments
+  await refreshWidget(items);
 }
 
 /**
  * Cancel every scheduled notification on the device. Used when the local list
- * is removed (sign-out, account switch, account deletion).
+ * is removed (sign-out, account switch, account deletion); the widget empties too.
  */
 export async function cancelAllReminders(): Promise<void> {
   await Notifications.cancelAllScheduledNotificationsAsync();
+  await refreshWidget([]);
 }
 
 /**
